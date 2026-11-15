@@ -1,0 +1,22 @@
+{
+  "id": "saluer",
+  "nom": { "EN": "Wave", "fr-FR": "Saluer de la main", "zh-CN": "挥手" },
+  "duree": 3.0,
+  "chaines": [
+    {
+      "segments": ["UpArmF", "DownArmF", "HandF"],
+      "indispensable": true,
+      "segmentsMin": 2,
+      "repli": { "segments": ["UpArmB", "DownArmB", "HandB"] },
+      "enveloppe": [[0, 0], [0.35, 1], [2.55, 1], [3.0, 0]],
+      "angles": [
+        { "cles": [[0, 0], [0.35, 150], [2.55, 150], [3.0, 0]],
+          "oscillation": { "amplitude": 10, "frequence": 1.5, "debut": 0.35, "amorce": 0.3 } },
+        { "cles": [[0, 0], [0.35, -15], [2.55, -15], [3.0, 0]],
+          "oscillation": { "amplitude": 10, "frequence": 1.5, "debut": 0.35, "amorce": 0.3 } },
+        { "cles": [[0, 0], [3.0, 0]],
+          "oscillation": { "amplitude": 22, "frequence": 1.5, "debut": 0.35, "amorce": 0.3, "retard": 0.08 } }
+      ]
+    }
+  ]
+}

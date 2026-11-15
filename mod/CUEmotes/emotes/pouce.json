@@ -1,0 +1,27 @@
+{
+  "id": "pouce",
+  "nom": { "EN": "Thumbs up", "fr-FR": "Pouce levé", "zh-CN": "竖大拇指" },
+  "duree": 3.0,
+  "chaines": [
+    {
+      "segments": ["UpArmF", "DownArmF", "HandF"],
+      "indispensable": true,
+      "complet": true,
+      "mainLibre": true,
+      "repli": { "segments": ["UpArmB", "DownArmB", "HandB"], "ordres": [null, 130, 140], "mainLibre": true, "decalageSprites": [0, -1] },
+      "angles": [
+        { "cles": [[0, 0], [0.25, 80], [2.6, 80], [3.0, 0]] },
+        { "cles": [[0, 0], [0.25, 40], [2.6, 40], [3.0, 0]] },
+        { "cles": [[0, 0], [0.25, 15], [2.6, 15], [3.0, 0]] }
+      ]
+    }
+  ],
+  "sprites": [
+    {
+      "segment": "HandF",
+      "fichier": "pouce_patch.png",
+      "position": [4, 1],
+      "auto": { "position": [4, 1], "taille": [3, 4] }
+    }
+  ]
+}

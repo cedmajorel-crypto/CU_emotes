@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Outil de vérification des emotes, lancé automatiquement par le build de CUEmotes (voir CUEmotes.csproj).
+       Il compile le même EmoteDefinition.cs que le mod (lien vers le fichier source) et charge tous les JSON du dossier emotes\.
+       Code de sortie 1 = une emote rejetée, une image manquante ou aucune emote : la compilation du mod échoue. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>CUEmotes.Validate</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\CUEmotes\EmoteDefinition.cs" Link="EmoteDefinition.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+</Project>

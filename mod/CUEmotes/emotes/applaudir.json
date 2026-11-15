@@ -1,0 +1,31 @@
+{
+  "id": "applaudir",
+  "nom": { "EN": "Clap", "fr-FR": "Applaudir", "zh-CN": "鼓掌" },
+  "ordre": 1100,
+  "boucle": true,
+  "debutBoucle": 0.3,
+  "duree": 0.7,
+  "chaines": [
+    {
+      "segments": ["UpArmF", "DownArmF", "HandF"],
+      "indispensable": true,
+      "complet": true,
+      "angles": [
+        { "cles": [[0, 0], [0.3, 18], [0.46, 42], [0.7, 18]] },
+        { "cles": [[0, 0], [0.3, 45], [0.46, 62], [0.7, 45]] },
+        { "cles": [[0, 0], [0.3, -25], [0.46, 10], [0.7, -25]] }
+      ]
+    },
+    {
+      "segments": ["UpArmB", "DownArmB", "HandB"],
+      "indispensable": true,
+      "complet": true,
+      "ordres": [null, 130, 140],
+      "angles": [
+        { "cles": [[0, 0], [0.3, 62], [0.46, 44], [0.7, 62]] },
+        { "cles": [[0, 0], [0.3, 88], [0.46, 66], [0.7, 88]] },
+        { "cles": [[0, 0], [0.3, 25], [0.46, -10], [0.7, 25]] }
+      ]
+    }
+  ]
+}

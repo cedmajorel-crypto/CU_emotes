@@ -1,0 +1,280 @@
+# CU Emotes
+
+Des emotes pour **Casualties: Unknown**, visibles par les autres joueurs en coop (avec Casualties Together).
+
+[English](README.md) · [简体中文](README_ZH.md)
+
+## Prérequis
+
+- Casualties: Unknown (jeu complet ou démo), sous Windows.
+- BepInEx 5.4.23.5 (Windows x64) :  
+  https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.5/BepInEx_win_x64_5.4.23.5.zip
+- CUCoreLib 1.1 :  
+  https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.1/CUCoreLib.dll
+- Pour la coop seulement, Casualties Together (la même version pour tous les
+  joueurs) :
+  - démo, Together 5.4.1 LTS : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip
+  - jeu complet, Together 5.5.0 : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip
+- En coop, tous les joueurs doivent avoir la même version de CU Emotes.
+
+Aide pas à pas pour ces téléchargements (Assets, pièges, Nexus Mods) : annexe
+à la fin de ce fichier.
+
+## Installation
+
+Jeu fermé :
+
+1. Trouve le dossier du jeu : dans Steam, clic droit sur le jeu > Gérer >
+   Parcourir les fichiers locaux. C'est le dossier qui contient
+   `CasualtiesUnknown.exe`.
+2. Extrais le fichier .zip de BepInEx dans le dossier du jeu, lance le jeu une
+   fois, puis ferme-le.
+3. Mets `CUCoreLib.dll` dans `BepInEx\plugins\`.
+4. Pour la coop : ouvre le fichier .zip de Together et copie le contenu de son
+   dossier `mod` dans le dossier du jeu.
+5. Ouvre le fichier .zip de CU Emotes et copie le dossier `CUEmotes` dans
+   `BepInEx\plugins\`.
+
+**Désinstaller** : supprime `BepInEx\plugins\CUEmotes\` et
+`BepInEx\config\heuryus.cuemotes.cfg`.
+
+## Vérification
+
+Lance le jeu par Steam, lance une partie, puis quitte. Compare avec ton
+dossier :
+
+```
+Casualties Unknown\                          (dossier du jeu)
+├── CasualtiesUnknown.exe                    (jeu)
+├── CasualtiesUnknown_Data\                  (jeu)
+├── MonoBleedingEdge\                        (jeu)
+├── UnityCrashHandler64.exe                  (jeu)
+├── UnityPlayer.dll                          (jeu)
+├── .doorstop_version                        (BepInEx)
+├── changelog.txt                            (BepInEx)
+├── doorstop_config.ini                      (BepInEx)
+├── winhttp.dll                              (BepInEx)
+└── BepInEx\
+    ├── LogOutput.log                        (BepInEx, créé au lancement)
+    ├── cache\                               (BepInEx + Together, créé au lancement)
+    ├── config\
+    │   ├── BepInEx.cfg                      (BepInEx, créé au lancement)
+    │   ├── CasualtiesMP.cfg                 (Together, créé au lancement)
+    │   ├── CUCoreLib\                       (CUCoreLib, créé au lancement)
+    │   ├── CUCoreLib.cfg                    (CUCoreLib, créé au lancement)
+    │   └── heuryus.cuemotes.cfg             (CU Emotes, créé au lancement)
+    ├── core\                                (BepInEx, tout le dossier)
+    │   ├── 0Harmony.dll, 0Harmony20.dll
+    │   ├── BepInEx.dll, BepInEx.Harmony.dll, BepInEx.Preloader.dll
+    │   ├── HarmonyXInterop.dll
+    │   ├── Mono.Cecil.dll, Mono.Cecil.Mdb.dll, Mono.Cecil.Pdb.dll,
+    │   │   Mono.Cecil.Rocks.dll
+    │   ├── MonoMod.RuntimeDetour.dll, MonoMod.Utils.dll
+    │   └── 0Harmony.xml, BepInEx.xml, BepInEx.Harmony.xml,
+    │       BepInEx.Preloader.xml, MonoMod.RuntimeDetour.xml,
+    │       MonoMod.Utils.xml
+    ├── patchers\
+    │   └── CT_AutoUpdateApplier.dll         (Together)
+    └── plugins\
+        ├── CUCoreLib.dll                    (CUCoreLib)
+        ├── Together\                        (Together, tout le dossier)
+        │   ├── CasualtiesMP.dll
+        │   ├── K4os.Compression.LZ4.dll
+        │   ├── LiteEntitySystem.dll
+        │   ├── LiteNetLib.dll
+        │   ├── Multiupdater.dll
+        │   ├── opus.dll
+        │   ├── OpusSharp.Core.dll
+        │   ├── RefMagic.dll
+        │   ├── System.Runtime.CompilerServices.Unsafe.dll
+        │   ├── com.rlabrecque.steamworks.net.dll  (Together 5.4.1, démo seulement)
+        │   └── steam_api64.dll              (Together 5.4.1, démo seulement)
+        └── CUEmotes\                        (CU Emotes, tout le dossier)
+            ├── CUEmotes.dll
+            ├── LICENSE.txt, README.txt, README_FR.txt, README_ZH.txt
+            ├── emotes\
+            │   ├── applaudir.json
+            │   ├── caresser.json
+            │   ├── danse.json
+            │   ├── haussement.json
+            │   ├── pouce.json
+            │   └── saluer.json
+            └── Locales\
+                ├── EN-heuryus.cuemotes.json
+                ├── fr-FR-heuryus.cuemotes.json
+                └── zh-CN-heuryus.cuemotes.json
+```
+
+Sans coop, il n'y a pas de dossier `Together`, ni `CT_AutoUpdateApplier.dll`, ni
+`CasualtiesMP.cfg`. Avec Together, un bouton MP apparaît aussi en bas du menu
+principal.
+
+## Utilisation
+
+- **Roue d'emotes** : maintiens **Y**, vise une emote, relâche **Y**. **Échap**, ou relâcher au centre, annule. Au-delà de 10 emotes, la molette change de page.
+- **6 emotes** : Saluer de la main, Pouce levé, Haussement d'épaules, Applaudir, Petite danse, Caresser la tête.
+- **Emotes en boucle** (Applaudir, Petite danse) : elles durent jusqu'à ce que tu bouges ou que tu les re-choisisses dans la roue.
+- **Emote à deux : Caresser la tête.** La choisir fait une offre : une icône apparaît au-dessus de ta tête pendant 8 secondes, pour les joueurs autour de toi. Un autre joueur accepte d'un **clic droit sur l'icône**, ou avec la touche **U**. Tu viens alors te placer devant lui, tu te tournes vers lui et tu lui caresses la tête ; il ferme les yeux. Chacun peut arrêter à tout moment en bougeant, en sautant, en attaquant, en lançant un objet ou en ouvrant l'inventaire.
+- **Coop** : chaque emote est vue par les autres joueurs qui ont le mod.
+- **Langues** : anglais, français et chinois simplifié, selon la langue du jeu (anglais par défaut).
+
+## Problèmes courants
+
+- **`heuryus.cuemotes.cfg` absent** de `BepInEx\config\` :
+  - pas de dossier `BepInEx\config` du tout : BepInEx ne démarre pas. Vérifie
+    que `winhttp.dll` est juste à côté de `CasualtiesUnknown.exe` (pas dans un
+    sous-dossier).
+  - sinon : vérifie que le dossier `CUEmotes` est directement dans
+    `BepInEx\plugins\` (pas `BepInEx\plugins\CUEmotes\CUEmotes\`) et que
+    `CUCoreLib.dll` est dans `BepInEx\plugins\`. `BepInEx\LogOutput.log` doit
+    contenir `Loading [CU Emotes 1.0.0]`.
+- **Pas de bouton MP** dans le menu principal :
+  - vérifie que `BepInEx\plugins\Together\` existe et que le jeu a été lancé
+    par Steam ;
+  - Together est peut-être passé en solo : `Multiplayer Mod Self-Destruct
+    activated` dans `BepInEx\LogOutput.log` veut dire qu'il est coupé. Clique
+    sur le bouton à icône MP du menu principal pour le réactiver (le jeu
+    redémarre).
+- **« CU Emotes: different versions »** au début d'une partie : un joueur a
+  une autre version de CU Emotes. Tout le monde installe le même fichier .zip
+  de CU Emotes ; chaque `BepInEx\LogOutput.log` doit montrer
+  `Loading [CU Emotes 1.0.0]`.
+
+## Limites connues
+
+- **La coop a été testée sur la démo** (Casualties Together 5.4.1, deux joueurs). **Le jeu complet a été testé en solo seulement** : la coop sur le jeu complet est en bêta.
+- **Pas testé à 3 joueurs ou plus.**
+- **Personnages** : testé avec le personnage de base, Milky et Dune (Milky et Dune en personnages non joueurs posés avec la console du jeu, pas joués).
+- **Non testé** : les mods de skins qui redessinent les mains.
+- **Prothèses** (jeu complet) : testé en solo pendant le développement (avant
+  la 1.0), avec un bras avant en prothèse : les emotes marchaient ; un bras
+  amputé aussi. Pas retesté en 1.0, pas testé en coop.
+- Une emote est refusée dans certains états (en l'air, au sol, inconscient, dans l'eau, en train de grimper, bras manquant…) ; la raison s'affiche en bas de l'écran. En l'air, l'emote attend l'atterrissage pendant 1 seconde au plus.
+
+## Facultatif : réglages
+
+Pas nécessaire pour jouer. Modifie `BepInEx\config\heuryus.cuemotes.cfg` avec le Bloc-notes, jeu fermé.
+
+| Section | Clé | Par défaut | Rôle |
+|---|---|---|---|
+| `[Wheel]` | `Key` | `Y` | Touche à maintenir pour ouvrir la roue (`None` = pas de roue) |
+| `[Wheel]` | `SlicesPerPage` | `10` | Nombre maximum d'emotes par page de la roue (4 à 12) |
+| `[Duo]` | `AcceptKey` | `U` | Touche de secours pour accepter une offre d'emote à deux |
+| `[Keys]` | `DirectKeys` | `true` | Autorise les touches directes des emotes |
+| `[Keys]` | une clé par emote | `None` | Touche directe facultative, par exemple `saluer = J` |
+
+Noms des emotes dans la section `[Keys]` : `saluer` (Saluer de la main), `pouce` (Pouce levé), `haussement` (Haussement d'épaules), `applaudir` (Applaudir), `danse` (Petite danse), `caresser` (Caresser la tête).
+
+Les sections `[Debug]` et `[Network]` servent au développement : laisse-les telles quelles.
+
+## Facultatif : créer une emote
+
+Pas nécessaire pour jouer. Copie un des fichiers de `emotes\`, donne-lui un nouvel `id`, puis modifie-le. Champs principaux :
+
+- `id` : nom unique (sert aussi dans la section `[Keys]`).
+- `nom` : nom affiché, un seul texte ou un par langue : `{ "EN": "Wave", "fr-FR": "Saluer", "zh-CN": "挥手" }`.
+- `duree` : durée en secondes. `boucle` : `true` pour une emote en boucle.
+- `type` : `solo` (par défaut) ou `a_deux` (emote à deux, proposée à un joueur proche).
+- `ordre` : place dans la roue. `icone` : PNG facultatif de 24×24 à côté du JSON.
+- `chaines` : les parties du corps qui bougent (par exemple `UpArmF > DownArmF > HandF`), avec des clés `[temps, angle]`.
+
+**En coop, les deux joueurs doivent avoir le même fichier JSON.** Si l'autre joueur ne l'a pas, il ne voit simplement pas ton emote ; il n'y a pas d'erreur.
+
+Tu peux partager tes emotes comme un mod à part (un **pack d'emotes**) : un zip qui ajoute seulement des fichiers JSON dans `BepInEx\plugins\CUEmotes\emotes\`, avec CU Emotes comme prérequis.
+
+## Crédits
+
+- **CUCoreLib** par jimmyking9999999 (LGPL-3.0) : requis, non inclus. https://github.com/jimmyking9999999/CUCoreLib
+- **Casualties Together** par creaturefeaturelarry (LGPL-2.1) : mod coop, non inclus ; CU Emotes ne contient aucun de son code. https://github.com/creaturefeaturelarry/casualties-together
+- **CCLScavTemplate** par jimmyking9999999 : le modèle de projet de départ.
+- **BepInEx** et **HarmonyX**.
+
+## À propos de l'IA
+
+Conçu, testé et réglé par heuryus ; code écrit avec l'aide de Claude (Anthropic). La traduction chinoise est automatique : corrections bienvenues (ouvre une « issue » ou laisse un commentaire sur la page du mod).
+
+## Compiler depuis les sources
+
+Il faut le SDK .NET et le jeu installé avec BepInEx et CUCoreLib. `mod\vars.targets` trouve le jeu dans les dossiers Steam habituels (sinon, renseigne `ManualBaseGamePath`). Puis, dans `mod\CUEmotes` : `dotnet build -c Release`. La compilation vérifie chaque JSON d'emote et copie le mod dans `BepInEx\plugins\CUEmotes` du jeu.
+
+## Licence
+
+MIT © heuryus. Voir [LICENSE](LICENSE).
+
+## Annexe : aide au téléchargement des prérequis
+
+### BepInEx 5.4.23.5
+
+1. Ouvre la page officielle de la version 5.4.23.5 :  
+   https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.5
+2. Descends jusqu'à la section « Assets » (clique sur « Assets » si elle est
+   repliée).
+3. Clique sur `BepInEx_win_x64_5.4.23.5.zip` pour le télécharger.  
+   Lien direct : https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.5/BepInEx_win_x64_5.4.23.5.zip
+
+Pièges :
+
+- « Source code (zip) » et « Source code (tar.gz) » sont le code source, pas
+  le programme : ne les prends pas.
+- `BepInEx_win_x86_...` est la version 32 bits : le jeu a besoin de x64. Les
+  fichiers linux, macos et Patcher ne sont pas pour Windows non plus.
+- Le haut de la page des versions montre une version plus récente (5.4.23.6
+  ou plus) : reste sur 5.4.23.5, la version avec laquelle ces mods ont été
+  testés.
+- BepInEx 6 (6.0.0-pre, versions « Bleeding Edge ») ne marche pas avec ces
+  mods.
+
+### CUCoreLib 1.1
+
+1. Ouvre la page officielle des versions de CUCoreLib :  
+   https://github.com/jimmyking9999999/CUCoreLib/releases
+2. Trouve la version « v1.1 » :  
+   https://github.com/jimmyking9999999/CUCoreLib/releases/tag/v1.1
+3. Dans sa section « Assets », clique sur `CUCoreLib.dll` (CUCoreLib.xml
+   n'est pas nécessaire).  
+   Lien direct : https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.1/CUCoreLib.dll
+
+Pièges :
+
+- « Nightly Build » (v1.1-alpha-nightly), en haut de la liste, est une
+  version de test : ne la prends pas.
+- Ne prends pas non plus la v1.0.7.2 « Demo LTS » : CU Emotes a été testé avec
+  la 1.1, sur la démo aussi.
+
+Aussi sur Nexus Mods (compte gratuit) : https://www.nexusmods.com/scavprototype/mods/341
+
+### Casualties Together (coop seulement)
+
+1. Ouvre la page officielle des versions de Casualties Together (sans
+   compte) :  
+   https://github.com/creaturefeaturelarry/casualties-together/releases
+2. Trouve la version « Multiplayer mod 5.5.0 » : elle contient les fichiers
+   des deux jeux.  
+   https://github.com/creaturefeaturelarry/casualties-together/releases/tag/v5.5.0
+3. Dans sa section « Assets », clique sur le fichier de ton jeu :
+   - démo (Together 5.4.1 LTS) : `MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip`  
+     Lien direct : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip  
+   - jeu complet (Together 5.5.0) : `MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip`  
+     Lien direct : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip
+4. Ouvre le fichier .zip téléchargé et suis son INSTALLATION.txt.
+
+Pièges :
+
+- Il n'y a pas de version « 5.4.1 » à part : le fichier de la démo est dans
+  la version 5.5.0.
+- Ne prends pas les fichiers 5.4.0 (version plus ancienne), ni les vieux
+  fichiers `krokosha-multiplayer-mod-5.4.1.xx.zip` : malgré « 5.4.1 » dans
+  leur nom, ce sont des versions 1.x.
+- « Source code (zip) » et « Source code (tar.gz) » ne sont pas le mod.
+- Son INSTALLATION.txt cite `steam_appid.txt` et
+  `patchers\autoupdater_patcher.dll` : le fichier .zip 5.4.1 ne contient
+  aucun des deux, c'est normal (le patcher s'appelle
+  `CT_AutoUpdateApplier.dll`).
+
+Vérification : lance le jeu par Steam ; un bouton MP doit apparaître en bas
+du menu principal.
+
+Aussi sur Nexus Mods (compte gratuit) : https://www.nexusmods.com/scavprototype/mods/67
+
+Dans l'onglet « Files », prends le fichier de ton jeu, clique sur « Manual
+download » (pas « Mod manager download »), puis sur « Slow download ».

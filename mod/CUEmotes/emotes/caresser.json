@@ -1,0 +1,23 @@
+{
+  "id": "caresser",
+  "nom": { "EN": "Head pat", "fr-FR": "Caresser la tête", "zh-CN": "摸头" },
+  "type": "a_deux",
+  "ordre": 2000,
+  "duree": 2.6,
+  "chaines": [
+    {
+      "segments": ["UpArmF", "DownArmF", "HandF"],
+      "indispensable": true,
+      "complet": true,
+      "mainLibre": true,
+      "vise": "tete",
+      "caresse": { "amplitude": 8, "passages": 3, "hauteur": 0.65, "ecart": 4.5, "cote": 0.25 },
+      "repli": { "segments": ["UpArmB", "DownArmB", "HandB"], "ordres": [null, 130, 140], "mainLibre": true },
+      "angles": [
+        { "cles": [[0, 0], [0.4, 70], [2.2, 70], [2.6, 0]] },
+        { "cles": [[0, 0], [0.4, 30], [2.2, 30], [2.6, 0]] },
+        { "cles": [[0, 0], [2.6, 0]] }
+      ]
+    }
+  ]
+}

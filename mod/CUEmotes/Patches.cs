@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using System.Text;
+using HarmonyLib;
+using UnityEngine;
+
+namespace CUEmotes
+{
+    // Patches Harmony : du code à nous exécuté juste avant (Prefix) ou juste après (Postfix)
+    // une méthode du jeu, sans modifier le DLL du jeu.
+    internal static class Patches
+    {
+        // Body.HandleVisuals est la méthode privée, appelée par Body.Update à chaque image, qui recopie
+        // la pose animée sur les membres visibles. Elle tourne pour chaque personnage (joueur local, joueurs distants, PNJ).
+        [HarmonyPatch(typeof(Body), nameof(Body.HandleVisuals))]
+        internal static class HandleVisualsPatch
+        {
+            // Bodies déjà vus (pour n'écrire la ligne de description qu'une fois par personnage).
+            private static readonly HashSet<int> _vus = new HashSet<int>();
+            private static bool _renduDecrit;
+
+            private static bool EstLeJoueur(Body b) => PlayerCamera.main != null && PlayerCamera.main.body == b;
+
+            // AVANT que le jeu pose les membres : surveillance des interruptions (tout personnage), touches (joueur local).
+            [HarmonyPrefix]
+            private static void Prefix(Body __instance)
+            {
+                int id = __instance.GetInstanceID();
+                if (_vus.Add(id))
+                {
+                    DecrirePersonnage(__instance);
+                    if (Plugin.JournalMembres.Value) LimbReport.Dump(__instance);
+                }
+
+                // Chaque machine applique ses propres règles d'interruption au corps qu'elle affiche.
+                EmotePlayer.Suivre(__instance);
+                // Cible d'une emote à deux : yeux fermés, pas d'assise.
+                EmoteDuo.SuivreCorps(__instance);
+
+                if (!EstLeJoueur(__instance)) return;
+                if (!_renduDecrit) { _renduDecrit = true; DecrireRendu(); }
+
+                // Arrivée dans la partie : on annonce qu'on a le mod (une fois par personnage de joueur).
+                EmoteNet.AnnoncerArrivee(__instance);
+
+                // Offres d'emote à deux : expiration, fins anticipées, icônes au-dessus des offreurs.
+                EmoteOffre.Tick(__instance);
+
+                // Emote à deux : placement de l'offreur, puis surveillance de la paire.
+                EmoteDuo.Tick(__instance);
+
+                // Emote demandée en l'air : elle part à l'atterrissage.
+                Commande.Tick(__instance);
+
+                // Test automatique (config [Debug] AutoTest) : joue les emotes à la suite sans appui de touche.
+                if (Plugin.TestAuto.Value) TestAuto.Tick(__instance);
+
+                // Relevé de la roue d'inventaire du jeu (config [Debug] LogInventoryWheel) : une seule fois, à sa première ouverture.
+                if (Plugin.JournalRoue.Value) WheelReport.Tick();
+
+                // Touches ignorées si le jeu est en pause ou si la console du jeu est ouverte pour taper du texte.
+                if (PauseHandler.paused || (ConsoleScript.instance != null && ConsoleScript.instance.active))
+                {
+                    EmoteWheel.Fermer("pause or console");
+                    return;
+                }
+
+                // Rechargement à chaud des JSON (config [Debug] HotReload), jamais pendant que la roue est ouverte.
+                if (Plugin.RechargementAChaud.Value && !EmoteWheel.Ouverte)
+                {
+                    KeyCode recharge = Plugin.ToucheRechargement.Value;
+                    if (recharge != KeyCode.None && Input.GetKeyDown(recharge)) EmoteLibrary.Recharger(recharge.ToString());
+                }
+
+                // Roue d'emotes (touche maintenue) : elle déclenche une emote exactement comme une touche directe.
+                EmoteWheel.Tick(__instance);
+                if (EmoteWheel.Ouverte || !Plugin.TouchesDirectes.Value) return;
+
+                foreach (EmoteDefinition def in EmoteLibrary.Emotes)
+                {
+                    KeyCode touche = EmoteLibrary.ToucheDe(def);
+                    if (touche == KeyCode.None || !Input.GetKeyDown(touche)) continue;
+                    Commande.Demander(__instance, def, "key pressed again");
+                    return;
+                }
+            }
+
+            // APRÈS que le jeu a posé les membres : on superpose la pose de l'emote (local ou distant).
+            [HarmonyPostfix]
+            private static void Postfix(Body __instance)
+            {
+                if (EmotePlayer.NombreActives > 0) EmotePlayer.AppliquerPose(__instance);
+            }
+
+            // Option « rendu pixel » du jeu : PlayerCamera active/désactive le composant PixelPerfectCamera (réglage "pixelate").
+            // Lu par réflexion pour ne pas dépendre du package. Les sprites, retouchés ou non, passent tous par cette caméra.
+            private static void DecrireRendu()
+            {
+                try
+                {
+                    Component ppc = null;
+                    foreach (Component c in PlayerCamera.main.GetComponents<Component>())
+                        if (c != null && c.GetType().Name == "PixelPerfectCamera") { ppc = c; break; }
+                    if (ppc == null) { Plugin.Logger.LogInfo("Rendering: PixelPerfectCamera component not found by the diagnostic (no conclusion to draw)"); return; }
+                    System.Type t = ppc.GetType();
+                    object Lire(string nom) { var p = t.GetProperty(nom); return p != null ? p.GetValue(ppc) : "?"; }
+                    Plugin.Logger.LogInfo($"Rendering: PixelPerfectCamera enabled={Lire("enabled")} assetsPPU={Lire("assetsPPU")} refResolution={Lire("refResolutionX")}×{Lire("refResolutionY")} upscaleRT={Lire("upscaleRT")} pixelSnapping={Lire("pixelSnapping")} cropFrame={Lire("cropFrameX")}/{Lire("cropFrameY")} ; color space {QualitySettings.activeColorSpace}");
+                }
+                catch (System.Exception ex) { Plugin.Logger.LogWarning("Rendering: diagnostic failed (" + ex.Message + ")"); }
+            }
+
+            // Une ligne par personnage rencontré : type, nombre et noms des membres (pour vérifier les squelettes).
+            private static void DecrirePersonnage(Body b)
+            {
+                var sb = new StringBuilder();
+                sb.Append($"Character seen: Body '{b.name}' charType={b.charType} player={EstLeJoueur(b)} standing={b.standing} limbs=");
+                if (b.limbs == null) sb.Append("null");
+                else
+                {
+                    sb.Append(b.limbs.Length).Append(" [");
+                    for (int i = 0; i < b.limbs.Length; i++) sb.Append(i > 0 ? "," : "").Append(b.limbs[i] ? b.limbs[i].name : "null");
+                    sb.Append(']');
+                }
+                Plugin.Logger.LogInfo(sb.ToString());
+            }
+        }
+    }
+}

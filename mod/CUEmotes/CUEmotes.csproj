@@ -1,0 +1,96 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Projet du mod CU_Emotes. Dérivé de CCLScavTemplate/ScavTemplate/Template.csproj.
+       Le nom du DLL vient de <ProjectName> dans ../vars.targets (CUEmotes).
+       Après chaque "dotnet build", le DLL est copié dans <jeu>\BepInEx\plugins\CUEmotes\ (cible CopyOutputDllsToPluginsFolder). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>$(ProjectName)</AssemblyName>
+    <Product>CU Emotes - emotes for Casualties: Unknown</Product>
+    <Version>1.0.0</Version>
+    <!-- Publication : aucun chemin local dans le DLL, pas d'identifiant de commit dans la version. -->
+    <PathMap>$(MSBuildProjectDirectory)=CUEmotes</PathMap>
+    <Deterministic>true</Deterministic>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RestoreAdditionalProjectSources>
+      https://api.nuget.org/v3/index.json;
+      https://nuget.bepinex.dev/v3/index.json;
+      https://nuget.samboy.dev/v3/index.json
+    </RestoreAdditionalProjectSources>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+  </PropertyGroup>
+
+  <Import Project="../vars.targets" />
+
+  <ItemGroup>
+    <None Include="..\vars.targets" Link="vars.targets" />
+    <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.Core" Version="5.*" />
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*" />
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.2" PrivateAssets="all" />
+    <PackageReference Include="UnityEngine.Modules" Version="2022.3.62" IncludeAssets="compile" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" IncludeAssets="compile" />
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+
+    <!-- Code du jeu, "publicisé" : les membres privés (ex. Body.HandleVisuals) deviennent visibles à la compilation. -->
+    <Reference Include="Assembly-CSharp" Publicize="true">
+      <HintPath>$(GameAssembliesDir)/Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <!-- Interface du jeu (images et texte) : utilisée par la roue d'emotes, fournie par le jeu, jamais copiée. -->
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(GameAssembliesDir)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(GameAssembliesDir)/Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="CUCoreLib">
+      <HintPath>$(CUCoreLibDllPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework.TrimEnd(`0123456789`))' == 'net'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2" PrivateAssets="all" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <RequiredFilesToCopy>$(ProjectName).dll;$(ProjectName).pdb</RequiredFilesToCopy>
+  </PropertyGroup>
+
+  <!-- Fichiers d'emotes (données JSON + images PNG) : copiés dans BepInEx\plugins\CUEmotes\emotes\ avec le DLL -->
+  <ItemGroup>
+    <EmoteJsonFiles Include="emotes\*.json;emotes\*.png" />
+    <LocaleFiles Include="Locales\*.json" />
+  </ItemGroup>
+
+  <!-- Vérification à la compilation : l'outil CUEmotes.Validate (même code EmoteDefinition que le mod) charge tous les JSON
+       et fait échouer le build si une emote est rejetée, si une image manque ou si aucune emote n'est chargée. -->
+  <ItemGroup>
+    <ProjectReference Include="..\CUEmotes.Validate\CUEmotes.Validate.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+  <Target Name="ValidateEmotes" BeforeTargets="CoreCompile" DependsOnTargets="ResolveProjectReferences">
+    <Exec Command="&quot;$(MSBuildProjectDirectory)\..\CUEmotes.Validate\bin\$(Configuration)\net48\CUEmotes.Validate.exe&quot; &quot;$(MSBuildProjectDirectory)\emotes&quot;" />
+  </Target>
+
+  <!-- Copie automatique du DLL dans BepInEx\plugins\CUEmotes\ après compilation -->
+  <Target Name="CopyOutputDllsToPluginsFolder" AfterTargets="AfterBuild" Condition="'$(RequiredFilesToCopy)'!=''">
+    <MakeDir Directories="$(BepInExDir)/plugins/$(ProjectName)" />
+    <CombinePath BasePath="$(OutDir)" Paths="$(RequiredFilesToCopy)">
+      <Output TaskParameter="CombinedPaths" ItemName="RequiredFilesToCopy_Combined" />
+    </CombinePath>
+    <Copy SourceFiles="@(RequiredFilesToCopy_Combined)" DestinationFolder="$(BepInExDir)/plugins/$(ProjectName)" />
+    <MakeDir Directories="$(BepInExDir)/plugins/$(ProjectName)/emotes" />
+    <Copy SourceFiles="@(EmoteJsonFiles)" DestinationFolder="$(BepInExDir)/plugins/$(ProjectName)/emotes" />
+    <MakeDir Directories="$(BepInExDir)/plugins/$(ProjectName)/Locales" />
+    <Copy SourceFiles="@(LocaleFiles)" DestinationFolder="$(BepInExDir)/plugins/$(ProjectName)/Locales" />
+  </Target>
+
+  <Target Name="ValidateTemplatePaths" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GameAssembliesDir)/Assembly-CSharp.dll')" Text="Assembly-CSharp.dll introuvable : vérifier BaseGamePath dans vars.targets." />
+    <Error Condition="'$(CUCoreLibDllPath)' == '' or !Exists('$(CUCoreLibDllPath)')" Text="CUCoreLib.dll introuvable dans BepInEx\plugins." />
+  </Target>
+</Project>
