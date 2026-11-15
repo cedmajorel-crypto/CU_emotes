@@ -2,6 +2,8 @@
 
 为 **Casualties: Unknown** 添加表情动作，联机时（配合 Casualties Together）其他玩家也能看到。
 
+**在 Nexus Mods 下载：** https://www.nexusmods.com/scavprototype/mods/971
+
 > 本说明为机器翻译，欢迎指正。
 
 [English](README.md) · [Français](README_FR.md)

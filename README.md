@@ -2,6 +2,8 @@
 
 Emotes for **Casualties: Unknown**, visible to the other players in co-op (with Casualties Together).
 
+**Download on Nexus Mods:** https://www.nexusmods.com/scavprototype/mods/971
+
 [Français](README_FR.md) · [简体中文](README_ZH.md)
 
 ## Requirements
