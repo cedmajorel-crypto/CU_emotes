@@ -52,6 +52,8 @@ namespace CUEmotes.Validate
                 else
                 {
                     Console.WriteLine($"CUEmotes.Validate: {nom} OK — {def.Id} ({def.Duree:F1} s, {def.Chaines.Count} chain(s), {def.Images?.Count ?? 0} image(s), key {def.Touche}{(def.Boucle ? $", looping: {def.Duree - def.DebutBoucle:F2} s per cycle" : "")}{(def.ADeux ? ", two-player" : "")})");
+                    string avert = def.AvertissementDuree();
+                    if (avert != null) Console.WriteLine($"CUEmotes.Validate: {nom} WARNING — {avert}");
                     ok++;
                 }
             }

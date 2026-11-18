@@ -57,6 +57,10 @@ namespace CUEmotes
         [JsonProperty("debutBoucle")] public float DebutBoucle; // s : début de la partie répétée (0 = toute l'emote) ; seulement avec "boucle"
         [JsonProperty("touche")] public string Touche;    // touche par défaut (nom Unity KeyCode : J, K, F5...)
         [JsonProperty("duree")] public float Duree;       // durée totale en secondes
+        // Facultatif : routine du jeu lancée au démarrage (« ebrouer » = Body.WaterShake, « asseoir » = assise du jeu,
+        // à utiliser avec "boucle": true). Une emote avec action peut
+        // n'avoir aucune chaîne : le jeu anime alors le personnage lui-même.
+        [JsonProperty("action")] public string Action;
         [JsonProperty("chaines")] public List<Chaine> Chaines = new List<Chaine>();
         [JsonProperty("images")] public List<Image> Images = new List<Image>();
         [JsonProperty("sprites")] public List<ModifSprite> Sprites = new List<ModifSprite>();
@@ -163,6 +167,23 @@ namespace CUEmotes
             [JsonProperty("devant")] public int Devant = 2;       // ordre de tri ajouté à celui du membre (2 = devant, comme les sprites temporaires du jeu)
         }
 
+        // Avertissement (pas une erreur) : « duree » nettement plus longue que la dernière clé. Le corps suit les clés,
+        // pas « duree » : allonger seulement « duree » ajoute une fin où rien ne bouge. null = rien à signaler
+        // (aussi pour les emotes sans clé, animées par une routine du jeu : asseoir, ebrouer).
+        public string AvertissementDuree()
+        {
+            float derniere = 0f;
+            foreach (Chaine c in Chaines)
+            {
+                if (c == null) continue;
+                if (c.Enveloppe != null) foreach (float[] k in c.Enveloppe) if (k != null && k.Length > 0) derniere = Math.Max(derniere, k[0]);
+                if (c.Angles != null) foreach (AnimationSegment a in c.Angles) if (a?.Cles != null) foreach (float[] k in a.Cles) if (k != null && k.Length > 0) derniere = Math.Max(derniere, k[0]);
+                if (c.Decalages != null) foreach (Decalage d in c.Decalages) if (d?.Cles != null) foreach (float[] k in d.Cles) if (k != null && k.Length > 0) derniere = Math.Max(derniere, k[0]);
+            }
+            if (derniere <= 0f || Duree <= derniere + 0.5f) return null;
+            return $"'duree' is {Duree:0.##} s but the last key is at {derniere:0.##} s: nothing moves for the last {Duree - derniere:0.##} s. To make the emote longer, also shift the key times ('cles', 'enveloppe').";
+        }
+
         // Vérifie la cohérence du fichier ; renvoie null si tout va bien, sinon le message d'erreur.
         public string Valider()
         {
@@ -175,7 +196,10 @@ namespace CUEmotes
             }
             if (Duree <= 0f) return "'duree' must be > 0";
             if (Type != "solo" && Type != "a_deux") return "'type' must be \"solo\" or \"a_deux\"";
-            if (Chaines == null || Chaines.Count == 0) return "no chain";
+            if (Action != null && Action != "ebrouer" && Action != "asseoir") return "'action' must be \"ebrouer\" or \"asseoir\" (or absent)";
+            if (Action == "asseoir" && !Boucle) return "'action' \"asseoir\" needs \"boucle\": true (the character stays seated until stopped)";
+            if (Chaines == null) Chaines = new List<Chaine>();
+            if (Chaines.Count == 0 && Action == null) return "no chain";
             if (!Boucle && DebutBoucle != 0f) return "'debutBoucle' is only used with \"boucle\": true";
             if (Boucle && (DebutBoucle < 0f || Duree - DebutBoucle < 0.1f))
                 return "'debutBoucle' must be ≥ 0 and leave at least 0.1 s before 'duree'";

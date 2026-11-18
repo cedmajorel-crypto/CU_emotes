@@ -1,5 +1,9 @@
 {
   "other": {
+    "cuemotes_drier": "你感觉干爽了一些",
+    "cuemotes_already_dry": "你已经是干的了",
+    "cuemotes_almost_dry": "你快干了，剩下的会自己干",
+    "cuemotes_sit_rest": "休息中：耐力恢复更快",
     "cuemotes_wheel_title": "表情动作",
     "cuemotes_wheel_stop": "（停止）",
     "cuemotes_wheel_offer": "（发起）",
@@ -33,6 +37,9 @@
     "cuemotes_reason_hands_missing": "缺少双手",
     "cuemotes_reason_no_limb": "没有可用的肢体",
     "cuemotes_reason_wait": "请再等 {0} 秒",
+    "cuemotes_reason_already_shaking": "正在抖水",
+    "cuemotes_reason_no_fur": "没有毛可抖",
+    "cuemotes_reason_too_upset": "太绝望了，坐不下来",
     "cuemotes_reason_already_accepted": "已接受，等待回应",
     "cuemotes_reason_move_closer": "请靠近一些",
     "cuemotes_reason_old_version": "对方的版本不支持接受邀请",

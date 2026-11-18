@@ -1,0 +1,8 @@
+{
+  "id": "asseoir",
+  "nom": { "EN": "Sit down", "fr-FR": "S'asseoir", "zh-CN": "坐下" },
+  "action": "asseoir",
+  "boucle": true,
+  "duree": 1.0,
+  "chaines": []
+}

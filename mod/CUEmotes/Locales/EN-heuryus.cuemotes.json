@@ -1,5 +1,9 @@
 {
   "other": {
+    "cuemotes_drier": "You feel drier",
+    "cuemotes_already_dry": "You're already dry",
+    "cuemotes_almost_dry": "You're almost dry, the rest will dry on its own",
+    "cuemotes_sit_rest": "At rest: stamina recovers faster",
     "cuemotes_wheel_title": "Emotes",
     "cuemotes_wheel_stop": "(stop)",
     "cuemotes_wheel_offer": "(offer)",
@@ -33,6 +37,9 @@
     "cuemotes_reason_hands_missing": "hands missing",
     "cuemotes_reason_no_limb": "no limb available",
     "cuemotes_reason_wait": "wait {0} s",
+    "cuemotes_reason_already_shaking": "already shaking off",
+    "cuemotes_reason_no_fur": "no fur to shake",
+    "cuemotes_reason_too_upset": "too desperate to sit",
     "cuemotes_reason_already_accepted": "already accepted, waiting for a reply",
     "cuemotes_reason_move_closer": "move closer",
     "cuemotes_reason_old_version": "the other player's version can't accept offers",

@@ -1,5 +1,9 @@
 {
   "other": {
+    "cuemotes_drier": "Tu te sens plus sec",
+    "cuemotes_already_dry": "Tu es déjà sec",
+    "cuemotes_almost_dry": "Tu es presque sec, le reste séchera tout seul",
+    "cuemotes_sit_rest": "Au repos : endurance récupérée plus vite",
     "cuemotes_wheel_title": "Emotes",
     "cuemotes_wheel_stop": "(arrêter)",
     "cuemotes_wheel_offer": "(proposer)",
@@ -33,6 +37,9 @@
     "cuemotes_reason_hands_missing": "mains manquantes",
     "cuemotes_reason_no_limb": "aucun membre disponible",
     "cuemotes_reason_wait": "attends encore {0} s",
+    "cuemotes_reason_already_shaking": "déjà en train de se secouer",
+    "cuemotes_reason_no_fur": "pas de fourrure à secouer",
+    "cuemotes_reason_too_upset": "trop désespéré pour s'asseoir",
     "cuemotes_reason_already_accepted": "déjà acceptée, réponse attendue",
     "cuemotes_reason_move_closer": "rapproche-toi",
     "cuemotes_reason_old_version": "la version de l'autre joueur ne gère pas l'acceptation",

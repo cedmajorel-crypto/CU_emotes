@@ -15,7 +15,7 @@ namespace CUEmotes
     {
         public const string ModGUID = "heuryus.cuemotes";      // identifiant unique du mod (sert aussi de nom au fichier de config)
         public const string ModName = "CU Emotes";
-        public const string ModVersion = "1.0.0";
+        public const string ModVersion = "1.1.0";
         public const string CanalPrefixe = "cuemotes.";   // préfixe de tous nos futurs canaux réseau (CUCoreLib MultiplayerApi), pour ne jamais entrer en collision avec un autre mod
 
         // Journal du mod : chaque ligne apparaît dans BepInEx\LogOutput.log, préfixée par [Info   :CU Emotes]
@@ -39,6 +39,8 @@ namespace CUEmotes
         public static ConfigEntry<string> DossierExportMains; // dossier où écrire les images de comparaison des sprites retouchés (vide = désactivé)
         public static ConfigEntry<bool> RechargementAChaud;    // true = la touche ReloadKey relit les JSON des emotes sans relancer le jeu
         public static ConfigEntry<KeyCode> ToucheRechargement; // touche du rechargement à chaud (F5 par défaut)
+        public static ConfigEntry<bool> SansAssiseAuto;        // true = le personnage ne s'assoit plus tout seul après 12 s d'immobilité
+        public static ConfigEntry<bool> ReposAssis;            // true = une fois assis, la récupération d'endurance est doublée (hôte en coop)
 
         private readonly Harmony _harmony = new Harmony(ModGUID);
 
@@ -77,6 +79,10 @@ namespace CUEmotes
                 "Fallback key to accept another player's two-player emote offer (the one under the cursor, otherwise the nearest player's). Right-clicking the icon does the same. None = disabled.");
             TouchesDirectes = Config.Bind("Keys", "DirectKeys", true,
                 "true = the direct emote keys (section [Keys]) work. false = only the wheel plays emotes.");
+            SansAssiseAuto = Config.Bind("Gameplay", "NoAutoSit", false,
+                "true = your character no longer sits down by itself after 12 s without moving (the \"Sit down\" emote still works). Purely visual. In co-op, players who have CU Emotes 1.1.0 or later also see you stay standing. Read at game start.");
+            ReposAssis = Config.Bind("Gameplay", "SitRest", false,
+                "true = once your character is sitting, stamina recovers twice as fast. Nothing else changes (no energy, no mood). In co-op, only the host's setting counts and the host applies it to every player. Read at game start.");
             ModeBoucle = Config.Bind("Network", "LoopbackMode", false,
                 "true = in solo, a key sends the network message and the emote is only played when it is received (network test without a second player). No effect in a coop session.");
 
@@ -89,6 +95,7 @@ namespace CUEmotes
                 EmoteOffre.Reinitialiser();
                 EmoteDuo.Reinitialiser();
                 Commande.Oublier();
+                EmoteActions.Oublier();
                 EmoteWheel.Oublier();
             };
 
@@ -134,25 +141,29 @@ namespace CUEmotes
                     if (body == null || body.limbs == null) { Logger.LogWarning($"Character {p[0]} ({p[1]}): no Body/limbs in the prefab"); continue; }
 
                     var noms = new System.Text.StringBuilder();
-                    string infoMain = "front hand: unknown sprite";
+                    string infoMain = "front hand: unknown sprite", infoMainB = "back hand: unknown sprite";
                     for (int i = 0; i < body.limbs.Length; i++)
                     {
                         Limb l = body.limbs[i];
                         noms.Append(i > 0 ? "," : "").Append(l ? l.name : "null");
-                        if (l != null && (l.name == "HandF" || i == 5))
-                        {
-                            var sr = l.GetComponent<SpriteRenderer>();
-                            if (sr != null && sr.sprite != null)
-                                infoMain = $"front hand '{l.name}': sprite {sr.sprite.rect.width}×{sr.sprite.rect.height} px, {sr.sprite.pixelsPerUnit} px/unit, pivot ({sr.sprite.pivot.x};{sr.sprite.pivot.y}) px, order {sr.sortingOrder}";
-                        }
+                        if (l != null && (l.name == "HandF" || i == 5)) infoMain = DecrireMain("front", l);
+                        if (l != null && (l.name == "HandB" || i == 8)) infoMainB = DecrireMain("back", l);   // tailles acceptées par SpriteModifier.TaillesMain
                     }
-                    Logger.LogInfo($"Character {p[0]} ({p[1]}, prefab {p[2]}): {body.limbs.Length} limbs [{noms}] ; {infoMain}");
+                    Logger.LogInfo($"Character {p[0]} ({p[1]}, prefab {p[2]}): {body.limbs.Length} limbs [{noms}] ; {infoMain} ; {infoMainB}");
                 }
                 catch (System.Exception ex)
                 {
                     Logger.LogWarning($"Character {p[0]} ({p[1]}): diagnostic failed ({ex.Message})");
                 }
             }
+        }
+
+        private static string DecrireMain(string cote, Limb l)
+        {
+            var sr = l.GetComponent<SpriteRenderer>();
+            if (sr == null || sr.sprite == null) return $"{cote} hand '{l.name}': no sprite";
+            Sprite s = sr.sprite;
+            return $"{cote} hand '{l.name}': sprite '{s.name}' {s.rect.width}×{s.rect.height} px, {s.pixelsPerUnit} px/unit, pivot ({s.pivot.x};{s.pivot.y}) px, order {sr.sortingOrder}";
         }
     }
 }

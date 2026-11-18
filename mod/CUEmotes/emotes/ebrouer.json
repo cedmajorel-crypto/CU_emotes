@@ -1,0 +1,7 @@
+{
+  "id": "ebrouer",
+  "nom": { "EN": "Shake off", "fr-FR": "Se secouer", "zh-CN": "抖水" },
+  "action": "ebrouer",
+  "duree": 1.0,
+  "chaines": []
+}

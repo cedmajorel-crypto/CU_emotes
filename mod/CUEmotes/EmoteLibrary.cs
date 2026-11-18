@@ -68,6 +68,8 @@ namespace CUEmotes
                     _touches[def.Id] = touche;
                     Emotes.Add(def);
                     Plugin.Logger.LogInfo($"Emote loaded: {def.Id} (\"{def.Nom}\", {def.Duree:F1} s, {def.Chaines.Count} chain(s), {def.Images?.Count ?? 0} image(s), key {touche.Value}{(def.Boucle ? ", looping" : "")}{(def.ADeux ? ", two-player: makes an offer" : "")})");
+                    string avert = def.AvertissementDuree();
+                    if (avert != null) Plugin.Logger.LogWarning($"Emote {def.Id} ({Path.GetFileName(f)}): {avert}");
                 }
                 catch (Exception ex)
                 {

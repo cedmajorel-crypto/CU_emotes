@@ -36,6 +36,8 @@ namespace CUEmotes
             public string Version;
             public int Proto;
             public int NiveauDuo;            // champ « duo » de son hello : 0 = rien, 1 = offres (0.7.4 à 0.7.11), 2 = offres + acceptation (0.8.0)
+            public bool SansAssise;          // champ « sansAssise » (1.1.0) : ce joueur a coupé l'assise automatique
+            public bool ReposHote;           // champ « reposHote » (1.1.0) : ce joueur est l'hôte et applique le repos assis
             public bool Duo => NiveauDuo > 0;
             public bool Compatible => Proto == Protocole;
         }
@@ -53,6 +55,16 @@ namespace CUEmotes
         }
         // Les messages servent-ils ? (session coop en cours, ou mode boucle)
         public static bool Reseau => SessionActive || ModeBoucle;
+        // Cette machine fait-elle foi pour les valeurs du corps (endurance…) ? Solo, ou hôte d'une session coop.
+        public static bool Autorite
+        {
+            get { try { return !SessionActive || MultiplayerApi.IsServer; } catch { return true; } }
+        }
+        // Client : l'hôte a-t-il annoncé le repos assis ([Gameplay] SitRest) dans son « hello » ?
+        public static bool HoteRepos
+        {
+            get { foreach (Pair p in _pairs.Values) if (p.ReposHote) return true; return false; }
+        }
 
         // ------------------------------------------------------------------
         // Initialisation
@@ -88,6 +100,7 @@ namespace CUEmotes
         {
             if (_pairs.Count > 0) Plugin.Logger.LogInfo($"Network: {_pairs.Count} player(s) forgotten (end of game)");
             _pairs.Clear();
+            _corpsSansAssise.Clear();
             _helloEnvoyeDans = -1;
         }
 
@@ -112,7 +125,40 @@ namespace CUEmotes
             ["t"] = Maintenant(),
             ["tick"] = TickLocal(),
             ["duo"] = NiveauDuoLocal,   // capacité « emotes à deux » ; le numéro de protocole reste 1 pour continuer d'échanger avec les 0.5 à 0.7
+            ["sansAssise"] = Plugin.SansAssiseAuto != null && Plugin.SansAssiseAuto.Value,   // option « pas d'assise automatique » (ignorée par les versions antérieures)
+            ["reposHote"] = EmoteActions.ReposApplique && SessionActive,   // hôte qui applique le repos assis (sert au message des clients)
         };
+
+        // ------------------------------------------------------------------
+        // Option « pas d'assise automatique »
+        // ------------------------------------------------------------------
+
+        // L'assise n'est pas synchronisée par Together : chaque machine décide pour chaque corps qu'elle affiche.
+        // L'option s'applique donc au joueur local s'il l'a activée, et aux joueurs distants qui l'ont annoncée dans « hello ».
+        private static readonly HashSet<int> _corpsSansAssise = new HashSet<int>();
+        private static float _corpsSansAssiseLu = -10f;
+
+        public static bool SansAssiseAuto(Body b)
+        {
+            if (b == null) return false;
+            if (PlayerCamera.main != null && PlayerCamera.main.body == b) return Plugin.SansAssiseAuto != null && Plugin.SansAssiseAuto.Value;
+            bool aucun = true;
+            foreach (Pair p in _pairs.Values) if (p.SansAssise) { aucun = false; break; }
+            if (aucun) return false;
+            // Corps des joueurs concernés relus au plus une fois par seconde (lecture par réflexion).
+            if (Time.time - _corpsSansAssiseLu > 1f)
+            {
+                _corpsSansAssiseLu = Time.time;
+                _corpsSansAssise.Clear();
+                foreach (Pair p in _pairs.Values)
+                {
+                    if (!p.SansAssise) continue;
+                    Body c = CorpsDe(p.Id);
+                    if (c != null) _corpsSansAssise.Add(c.GetInstanceID());
+                }
+            }
+            return _corpsSansAssise.Contains(b.GetInstanceID());
+        }
 
         private static void RecevoirHello(JToken payload)
         {
@@ -125,8 +171,11 @@ namespace CUEmotes
                 bool moi = id == IdLocal() && !ModeBoucle;
                 Plugin.Logger.LogInfo($"Network: received {CanalHello} from player {id} (version {version}, protocol {proto}, {(reponse ? "reply" : "announce")}, {Ecoule(payload)}){(moi ? " — that's me, ignored" : "")}");
                 if (moi) return;
-                var pair = new Pair { Id = id, Version = version, Proto = proto, NiveauDuo = payload.Value<int?>("duo") ?? 0 };
+                var pair = new Pair { Id = id, Version = version, Proto = proto, NiveauDuo = payload.Value<int?>("duo") ?? 0, SansAssise = payload.Value<bool?>("sansAssise") ?? false, ReposHote = payload.Value<bool?>("reposHote") ?? false };
                 _pairs[id] = pair;
+                _corpsSansAssiseLu = -10f;
+                if (pair.SansAssise) Plugin.Logger.LogInfo($"Network: player {id} turned off auto-sit, their character stays standing on this machine");
+                if (pair.ReposHote) Plugin.Logger.LogInfo($"Network: host {id} applies sit rest (stamina recovery doubled while seated)");
                 Plugin.Logger.LogInfo($"Network: player {id} {(pair.Duo ? "supports" : "does not support")} two-player emotes{(pair.Duo ? $" (level {pair.NiveauDuo}{(pair.NiveauDuo >= 2 ? ", including acceptance" : ", without acceptance")})" : "")}");
                 if (version != Plugin.ModVersion)
                 {

@@ -93,6 +93,9 @@ namespace CUEmotes
             if (!b.grounded) { detail = "grounded=false"; return "in_air"; }
             if (b.moveDir.x != 0f || Mathf.Abs(b.rb.velocity.x) > 0.5f) { detail = $"moveDir.x={b.moveDir.x:F2} velocity.x={b.rb.velocity.x:F2} (threshold 0.5)"; return "moving"; }
             if (b.attackCooldown > 0f) { detail = $"attackCooldown={b.attackCooldown:F2}"; return "attacking"; }
+            // Règles propres à une routine du jeu (ébrouement : fourrure, eau, délai partagé).
+            string refusAction = EmoteActions.RaisonRefus(b, def, out string detailAction);
+            if (refusAction != null) { detail = detailAction; return refusAction; }
             // Membres et mains : on ne refuse que si une chaîne indispensable ne peut pas se jouer (voir Resoudre).
             Resolution r = Resoudre(b, def);
             if (r.Refus != null) { detail = r.Detail; return r.Refus; }   // ex. « bras avant manquant », « main avant occupée »
@@ -212,6 +215,12 @@ namespace CUEmotes
                 for (int i = 0; i < membres.Length; i++) resume.Append(i > 0 ? ">" : "").Append(membres[i].name);
                 if (repli) resume.Append(" (fallback: ").Append(echec).Append(')');
                 else if (membres.Length < ch.Segments.Length) resume.Append(" (shortened: ").Append(Manquant(ch.Segments[membres.Length])).Append(')');
+            }
+            if (n == 0)
+            {
+                // Emote sans chaîne (routine du jeu, ex. ébrouement) : aucun membre animé par le mod.
+                r.Resume = "none (game routine: " + def.Action + ")";
+                return r;
             }
             if (!quelqueChose)
             {
@@ -422,6 +431,11 @@ namespace CUEmotes
             _parBody[b.GetInstanceID()] = inst;
             string duree = def.Boucle ? $"looping, {def.Duree - def.DebutBoucle:F2} s per cycle after a {def.DebutBoucle:F2} s intro" : $"duration {def.Duree:F1} s";
             Plugin.Logger.LogInfo($"Emote {def.Id}: start on '{b.name}' ({origine}, {(locale ? "local" : "remote")}, {duree}, facing {(b.isRight ? "right" : "left")}, charType={b.charType}) — limbs: {resolution.Resume}");
+            if (def.Action != null)
+            {
+                try { EmoteActions.Lancer(b, def, locale); }
+                catch (Exception ex) { Plugin.Logger.LogError($"Emote {def.Id}: could not start the game routine '{def.Action}' ({ex.Message})"); }
+            }
             // Avant les images : elles prennent l'ordre d'affichage de leur membre au moment où elles sont créées.
             try { inst.Ordres = AppliquerOrdres(resolution.Ordres, chaines); }
             catch (Exception ex) { Plugin.Logger.LogError($"Emote {def.Id}: could not change the sorting order ({ex.Message})"); }
@@ -458,6 +472,9 @@ namespace CUEmotes
             EmoteOverlay.Detruire(inst.Images);
             SpriteModifier.Restaurer(inst.Sprites, raison);   // quelle que soit la cause de l'arrêt, le sprite d'origine revient ici
             RestaurerOrdres(inst, raison);                     // idem pour l'ordre d'affichage des membres
+            // Fin de « s'asseoir » sans mouvement (arrêt demandé, relance) : le jeu ne relève que sur un mouvement, on le fait ici.
+            if (EmoteActions.EstAssise(inst.Def) && inst.Body != null && inst.Body.standing && Relever(inst.Body))
+                Plugin.Logger.LogInfo($"Emote {inst.Def.Id}: character '{inst.Body.name}' stood up");
             // Le compteur d'inactivité repart de 5 s : le personnage ne s'assoit pas dans la seconde qui suit une longue emote.
             if (inst.Body != null && inst.Body.idleTime > InactiviteApresEmote) inst.Body.idleTime = InactiviteApresEmote;
             if (inst.Locale && notifier) OnArretLocal?.Invoke(inst.Body, raison);
@@ -487,6 +504,8 @@ namespace CUEmotes
         {
             Body b = inst.Body;
             if (b == null) return;
+            // Emote « s'asseoir » : l'inverse, le compteur est tenu au-dessus de 12 s et le jeu fait asseoir le personnage.
+            if (EmoteActions.EstAssise(inst.Def)) { EmoteActions.MaintenirAssis(b); return; }
             if (b.idleTime > PlafondInactivite) b.idleTime = PlafondInactivite;
 
             bool releve = false;
@@ -507,6 +526,9 @@ namespace CUEmotes
                 Plugin.Logger.LogInfo($"Emote {inst.Def.Id}: character '{b.name}' was sitting, stood up ({(inst.Locale ? "local" : "remote")})");
             }
         }
+
+        // Le corps est-il assis par le jeu (animation « ExperimentSit », assise automatique ou emote « s'asseoir ») ?
+        public static bool EstAssis(Body b) => b != null && ClipCourant(b.bodyAnimator) == "ExperimentSit";
 
         // Nom de l'animation en cours sur un animateur du jeu (null s'il n'y en a pas).
         private static string ClipCourant(Animator a)

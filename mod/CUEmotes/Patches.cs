@@ -9,6 +9,27 @@ namespace CUEmotes
     // une méthode du jeu, sans modifier le DLL du jeu.
     internal static class Patches
     {
+        // Body.WaterShake : l'ébrouement du jeu (coroutine). Chaque lancement, automatique ou par l'emote, est noté :
+        // il ouvre le délai de 12 s de l'emote « s'ébrouer ».
+        [HarmonyPatch(typeof(Body), nameof(Body.WaterShake))]
+        internal static class WaterShakePatch
+        {
+            [HarmonyPostfix]
+            private static void Postfix(Body __instance) => EmoteActions.Noter(__instance);
+        }
+
+        // Body.HandleBody (jeu complet et démo) : le calcul des besoins du corps, dont la seule remontée d'endurance du jeu.
+        // Option [Gameplay] SitRest : endurance notée avant, gain doublé après si le corps est assis (EmoteActions).
+        [HarmonyPatch(typeof(Body), nameof(Body.HandleBody))]
+        internal static class HandleBodyPatch
+        {
+            [HarmonyPrefix]
+            private static void Prefix(Body __instance, out float __state) => __state = __instance.stamina;
+
+            [HarmonyPostfix]
+            private static void Postfix(Body __instance, float __state) => EmoteActions.DoublerEndurance(__instance, __state);
+        }
+
         // Body.HandleVisuals est la méthode privée, appelée par Body.Update à chaque image, qui recopie
         // la pose animée sur les membres visibles. Elle tourne pour chaque personnage (joueur local, joueurs distants, PNJ).
         [HarmonyPatch(typeof(Body), nameof(Body.HandleVisuals))]
@@ -33,11 +54,18 @@ namespace CUEmotes
 
                 // Chaque machine applique ses propres règles d'interruption au corps qu'elle affiche.
                 EmotePlayer.Suivre(__instance);
+                // Ébrouement sans séchage (humidité ≤ 30) : l'humidité de départ est maintenue pendant 1 s.
+                EmoteActions.Tick(__instance);
+                // Option « pas d'assise automatique » : le jeu voit 11,9 s d'inactivité pendant son calcul (rendu au Postfix).
+                EmoteActions.MasquerAssise(__instance);
                 // Cible d'une emote à deux : yeux fermés, pas d'assise.
                 EmoteDuo.SuivreCorps(__instance);
 
                 if (!EstLeJoueur(__instance)) return;
                 if (!_renduDecrit) { _renduDecrit = true; DecrireRendu(); }
+
+                // Repos assis : message en bas de l'écran quand le joueur s'assoit (si l'option s'applique à lui).
+                EmoteActions.SuivreReposLocal(__instance);
 
                 // Arrivée dans la partie : on annonce qu'on a le mod (une fois par personnage de joueur).
                 EmoteNet.AnnoncerArrivee(__instance);
@@ -88,6 +116,7 @@ namespace CUEmotes
             [HarmonyPostfix]
             private static void Postfix(Body __instance)
             {
+                EmoteActions.RendreAssise(__instance);
                 if (EmotePlayer.NombreActives > 0) EmotePlayer.AppliquerPose(__instance);
             }
 

@@ -25,8 +25,11 @@ namespace CUEmotes
             public bool Abandonne;   // le sprite a été changé par autre chose que nous pendant l'emote : on n'y touche plus
         }
 
-        // Cache : sprite d'origine (id d'instance) + spécification → copie retouchée. Vidé à la fin de la partie.
+        // Cache : sprite d'origine (id d'instance) + spécification + compteur de mises à jour de la planche → copie retouchée.
+        // Le compteur (Texture.updateCount) augmente quand la planche est modifiée sur place (ex. skin rechargé à la même
+        // taille) : la copie est alors refaite à partir des nouveaux pixels. Vidé à la fin de la partie.
         private static readonly Dictionary<string, Sprite> _cache = new Dictionary<string, Sprite>();
+        private static readonly Dictionary<string, uint> _dernierCompteur = new Dictionary<string, uint>();
         private static readonly List<UnityEngine.Object> _crees = new List<UnityEngine.Object>();
         private static readonly HashSet<string> _exportes = new HashSet<string>();
 
@@ -83,6 +86,12 @@ namespace CUEmotes
                     Plugin.Logger.LogInfo($"Sprite {spec.Segment} ({limb.name}): the hand is holding an item, sprite left as is");
                     continue;
                 }
+                if (!MainAttendue(sr.sprite, out string trouve, out string attendu))
+                {
+                    // Skin qui remplace la main (autre taille ou autre planche) : le pouce, découpé et placé au pixel près, tomberait à côté.
+                    Plugin.Logger.LogWarning($"Sprite {spec.Segment} ({limb.name}): hand texture not the expected one ('{sr.sprite.name}', found {trouve}, expected {attendu}), thumb not drawn (the gesture continues)");
+                    continue;
+                }
                 var etat = new Etat { Limb = limb, Sr = sr, Original = sr.sprite, Spec = spec };
                 etat.Modifie = Obtenir(etat.Original, spec, limb);
                 if (etat.Modifie == null) continue;
@@ -129,6 +138,31 @@ namespace CUEmotes
             actifs.Clear();
         }
 
+        // Tailles des mains du jeu (px), relevées dans les préfabs le 17/11/2026 (jeu complet 1.0.2, [Debug] LogLimbs) :
+        // SAW-01 avant 6×4 / arrière 5×4, SAW-03 avant 6×4 / arrière 5×4, SAW-12 avant 6×6 / arrière 6×6. La démo n'a que SAW-01.
+        private static readonly Vector2Int[] TaillesMain = { new Vector2Int(6, 4), new Vector2Int(6, 6), new Vector2Int(5, 4) };
+
+        // Vrai si la main est celle du jeu : taille connue, et planche (atlas) encore à la taille qu'elle avait quand le
+        // sprite a été découpé. Un skin qui recharge la planche à une autre taille décale nos coordonnées en pixels :
+        // les UV du sprite (proportions, 0 à 1) × la taille actuelle de la planche ne retombent plus sur sa zone en pixels.
+        private static bool MainAttendue(Sprite s, out string trouve, out string attendu)
+        {
+            int w = Mathf.RoundToInt(s.rect.width), h = Mathf.RoundToInt(s.rect.height);
+            trouve = $"{w}×{h} px"; attendu = "6×4, 6×6 or 5×4 px";
+            if (Array.IndexOf(TaillesMain, new Vector2Int(w, h)) < 0) return false;
+            try
+            {
+                Texture2D t = s.texture; Rect r = s.textureRect;
+                Vector2 uvMin = Vector2.one, uvMax = Vector2.zero;
+                foreach (Vector2 uv in s.uv) { uvMin = Vector2.Min(uvMin, uv); uvMax = Vector2.Max(uvMax, uv); }
+                trouve = $"atlas {t.width}×{t.height} px";
+                attendu = uvMax.x > 0f && uvMax.y > 0f ? $"atlas about {Mathf.RoundToInt(r.xMax / uvMax.x)}×{Mathf.RoundToInt(r.yMax / uvMax.y)} px" : "the hand area inside the atlas";
+                return uvMin.x * t.width >= r.xMin - 0.5f && uvMax.x * t.width <= r.xMax + 0.5f
+                    && uvMin.y * t.height >= r.yMin - 0.5f && uvMax.y * t.height <= r.yMax + 0.5f;
+            }
+            catch (Exception) { trouve = "unreadable hand texture"; attendu = "a hand cut from the game atlas"; return false; }
+        }
+
         // Fin de partie (scène déchargée) : on libère les textures et sprites créés.
         public static void Vider()
         {
@@ -136,6 +170,7 @@ namespace CUEmotes
             foreach (UnityEngine.Object o in _crees) if (o != null) UnityEngine.Object.Destroy(o);
             _crees.Clear();
             _cache.Clear();
+            _dernierCompteur.Clear();
             if (n > 0) Plugin.Logger.LogInfo($"Modified sprite cache cleared ({n} object(s) released)");
         }
 
@@ -145,12 +180,16 @@ namespace CUEmotes
 
         private static Sprite Obtenir(Sprite original, EmoteDefinition.ModifSprite spec, Limb limb)
         {
-            string cle = original.GetInstanceID() + "|" + spec.Segment + "|" + spec.Fichier + "|" + Decrire(spec);
+            string base_ = original.GetInstanceID() + "|" + spec.Segment + "|" + spec.Fichier + "|" + Decrire(spec);
+            uint compteur = original.texture != null ? original.texture.updateCount : 0u;
+            string cle = base_ + "|u" + compteur;
             if (_cache.TryGetValue(cle, out Sprite s) && s != null) return s;
+            if (_dernierCompteur.TryGetValue(base_, out uint ancien) && ancien != compteur)
+                Plugin.Logger.LogInfo($"Sprite of {limb.name}: atlas '{original.texture?.name}' changed since the last copy (updateCount {ancien} → {compteur}), new copy built from the current pixels");
             try
             {
                 s = Fabriquer(original, spec, limb);
-                if (s != null) _cache[cle] = s;
+                if (s != null) { _cache[cle] = s; _dernierCompteur[base_] = compteur; }
                 return s;
             }
             catch (Exception ex)

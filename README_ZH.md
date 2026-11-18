@@ -92,8 +92,10 @@ Casualties Unknown\                          (游戏文件夹)
             ├── LICENSE.txt, README.txt, README_FR.txt, README_ZH.txt
             ├── emotes\
             │   ├── applaudir.json
+            │   ├── asseoir.json
             │   ├── caresser.json
             │   ├── danse.json
+            │   ├── ebrouer.json
             │   ├── haussement.json
             │   ├── pouce.json
             │   └── saluer.json
@@ -109,8 +111,9 @@ Casualties Unknown\                          (游戏文件夹)
 ## 使用方法
 
 - **表情轮盘**：按住 **Y**，指向一个表情，松开 **Y**。按 **Esc** 或在中心松开即可取消。超过 10 个表情时，用鼠标滚轮翻页。
-- **6 个表情**：挥手、竖大拇指、耸肩、鼓掌、跳个小舞、摸头。
+- **8 个表情**：挥手、竖大拇指、耸肩、鼓掌、跳个小舞、摸头、坐下、抖水。
 - **循环表情**（鼓掌、跳个小舞）：会一直持续，直到你移动或在轮盘中再次选择它。
+- **坐下**：一直坐着，直到你移动。**抖水**：甩掉身上的水；浑身湿透时会让你干一些并消耗耐力；快干了时会有提示。
 - **双人表情：摸头。** 选择后会发起邀请：你的头顶会出现一个图标，持续 8 秒，附近的玩家都能看到。其他玩家 **右键点击图标** 或按 **U** 键即可接受。随后你会走到对方面前、转身面向对方并摸摸他的头，对方会闭上眼睛。任何一方移动、跳跃、攻击、扔东西或打开背包，都会随时停止动作。
 - **联机**：安装了本模组的其他玩家都能看到每个表情。
 - **语言**：英语、法语和简体中文，跟随游戏语言（默认英语）。
@@ -123,7 +126,7 @@ Casualties Unknown\                          (游戏文件夹)
   - 否则：请确认 `CUEmotes` 文件夹直接位于 `BepInEx\plugins\` 中（不是
     `BepInEx\plugins\CUEmotes\CUEmotes\`），并且 `CUCoreLib.dll` 在
     `BepInEx\plugins\` 中。`BepInEx\LogOutput.log` 中应包含
-    `Loading [CU Emotes 1.0.0]`。
+    `Loading [CU Emotes 1.1.0]`。
 - **主菜单中没有 MP 按钮**：
   - 请确认 `BepInEx\plugins\Together\` 存在，并且游戏是通过 Steam 启动的；
   - Together 可能被切换到了单人模式：`BepInEx\LogOutput.log` 中出现
@@ -131,14 +134,14 @@ Casualties Unknown\                          (游戏文件夹)
     图标按钮即可重新开启（游戏会重启）。
 - **开局时出现“CU Emotes: different versions”**：有玩家使用了其他版本的
   CU Emotes。所有人安装同一个 CU Emotes .zip 文件；每个人的
-  `BepInEx\LogOutput.log` 中都应显示 `Loading [CU Emotes 1.0.0]`。
+  `BepInEx\LogOutput.log` 中都应显示 `Loading [CU Emotes 1.1.0]`。
 
 ## 已知限制
 
 - **联机已在试玩版上测试**（Casualties Together 5.4.1，两名玩家）。**正式版仅测试了单人**：正式版的联机处于测试阶段。
 - **未测试 3 名及以上玩家。**
 - **角色**：已测试基础角色、Milky 和 Dune（Milky 和 Dune 是通过游戏控制台生成的非玩家角色，并未实际操控）。
-- **未测试**：重新绘制手部的皮肤模组。
+- 使用替换手部的皮肤时，不会绘制竖起的大拇指（动作仍会播放）。
 - **义肢**（正式版）：开发期间（1.0 之前）已在单人模式下测试前侧手臂装义肢，
   表情正常；也测试了截肢的手臂。1.0 未重新测试，未在联机中测试。
 - 在某些状态下表情会被拒绝（在空中、倒地、昏迷、在水中、攀爬、缺少手臂等），原因会显示在屏幕底部。在空中时，表情最多会等待 1 秒直到落地。
@@ -153,9 +156,11 @@ Casualties Unknown\                          (游戏文件夹)
 | `[Wheel]` | `SlicesPerPage` | `10` | 轮盘每页最多显示的表情数（4 到 12） |
 | `[Duo]` | `AcceptKey` | `U` | 接受双人表情邀请的备用按键 |
 | `[Keys]` | `DirectKeys` | `true` | 允许使用表情的快捷键 |
+| `[Gameplay]` | `SitRest` | `false` | 坐下后耐力恢复速度翻倍（联机时以房主的设置为准，对所有人生效） |
+| `[Gameplay]` | `NoAutoSit` | `false` | 角色静止 12 秒后不再自动坐下（“坐下”表情仍可使用） |
 | `[Keys]` | 每个表情一个键 | `None` | 可选快捷键，例如 `saluer = J` |
 
-`[Keys]` 分区中的表情名称：`saluer`（挥手）、`pouce`（竖大拇指）、`haussement`（耸肩）、`applaudir`（鼓掌）、`danse`（跳个小舞）、`caresser`（摸头）。
+`[Keys]` 分区中的表情名称：`saluer`（挥手）、`pouce`（竖大拇指）、`haussement`（耸肩）、`applaudir`（鼓掌）、`danse`（跳个小舞）、`caresser`（摸头）、`asseoir`（坐下）、`ebrouer`（抖水）。
 
 `[Debug]` 和 `[Network]` 分区用于开发，请保持不变。
 
@@ -173,6 +178,12 @@ Casualties Unknown\                          (游戏文件夹)
 **联机时，双方都必须拥有相同的 JSON 文件。** 如果对方没有该文件，对方只是看不到你的表情，不会报错。
 
 你可以把自己的表情作为单独的模组分享（**表情包**）：一个只向 `BepInEx\plugins\CUEmotes\emotes\` 添加 JSON 文件的压缩包，并将 CU Emotes 列为前置。
+
+## 可选：修改表情
+
+表情是 `BepInEx\plugins\CUEmotes\emotes\` 中的 JSON 文件。角度在 `cles` 中（关键帧 `[时间, 角度]`）。要修改时长，请修改 `duree`，**并且**同时调整关键帧的时间（`cles`、`enveloppe`）：身体的动作由它们决定。
+想在不重启游戏的情况下看到效果，请在设置的 `[Debug]` 分区中设置 `HotReload = true`（这是 `[Debug]` 中唯一供玩家修改的项），然后在游戏中按 **F5**。
+联机时，另一位玩家也需要同样修改过的文件。
 
 ## 鸣谢
 

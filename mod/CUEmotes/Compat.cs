@@ -12,6 +12,13 @@ namespace CUEmotes
         private static readonly FieldInfo _forceNoMovement = typeof(Body).GetField("forceNoMovement", Tous);
         private static readonly FieldInfo _prostheticInfo = typeof(Limb).GetField("prostheticInfo", Tous);
         private static readonly FieldInfo _hasProsthetic = _prostheticInfo?.FieldType.GetField("hasProsthetic", Tous);
+        private static readonly FieldInfo _hasFur = typeof(Body).GetField("hasFur", Tous);
+
+        // Body.hasFur (jeu complet) : faux = personnage sans fourrure, qui ne s'ébroue pas. Absent (démo) = fourrure.
+        public static bool SansFourrure(Body b)
+        {
+            return _hasFur != null && !(bool)_hasFur.GetValue(b);
+        }
 
         // Body.forceNoMovement (jeu complet) : mouvement bloqué par le jeu.
         public static bool MouvementForceBloque(Body b)
@@ -29,7 +36,7 @@ namespace CUEmotes
 
         public static string Decrire()
         {
-            return $"Body.forceNoMovement {(_forceNoMovement != null ? "present" : "absent")}, Limb.prostheticInfo {(_hasProsthetic != null ? "present" : "absent")}";
+            return $"Body.forceNoMovement {(_forceNoMovement != null ? "present" : "absent")}, Limb.prostheticInfo {(_hasProsthetic != null ? "present" : "absent")}, Body.hasFur {(_hasFur != null ? "present" : "absent")}";
         }
     }
 }
