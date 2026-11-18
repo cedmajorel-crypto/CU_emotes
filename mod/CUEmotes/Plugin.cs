@@ -81,8 +81,8 @@ namespace CUEmotes
                 "true = the direct emote keys (section [Keys]) work. false = only the wheel plays emotes.");
             SansAssiseAuto = Config.Bind("Gameplay", "NoAutoSit", false,
                 "true = your character no longer sits down by itself after 12 s without moving (the \"Sit down\" emote still works). Purely visual. In co-op, players who have CU Emotes 1.1.0 or later also see you stay standing. Read at game start.");
-            ReposAssis = Config.Bind("Gameplay", "SitRest", false,
-                "true = once your character is sitting, stamina recovers twice as fast. Nothing else changes (no energy, no mood). In co-op, only the host's setting counts and the host applies it to every player. Read at game start.");
+            ReposAssis = Config.Bind("Gameplay", "SitRest", true,
+                "true (default) = once your character is sitting, stamina recovers twice as fast; false = turned off. Nothing else changes (no energy, no mood). In co-op, only the host's setting counts and the host applies it to every player. Read at game start.");
             ModeBoucle = Config.Bind("Network", "LoopbackMode", false,
                 "true = in solo, a key sends the network message and the emote is only played when it is received (network test without a second player). No effect in a coop session.");
 

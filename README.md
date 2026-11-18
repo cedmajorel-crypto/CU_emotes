@@ -160,7 +160,7 @@ Not needed to play. Edit `BepInEx\config\heuryus.cuemotes.cfg` with a text edito
 | `[Wheel]` | `SlicesPerPage` | `10` | Maximum emotes per wheel page (4 to 12) |
 | `[Duo]` | `AcceptKey` | `U` | Backup key to accept a duo emote offer |
 | `[Keys]` | `DirectKeys` | `true` | Allow direct keys for emotes |
-| `[Gameplay]` | `SitRest` | `false` | Once sitting, stamina recovers twice as fast (in co-op, the host's setting applies to everyone) |
+| `[Gameplay]` | `SitRest` | `true` | Once sitting, stamina recovers twice as fast (in co-op, the host's setting applies to everyone). On by default: set it to `false` to turn it off |
 | `[Gameplay]` | `NoAutoSit` | `false` | Your character no longer sits down by itself after 12 s without moving (the Sit down emote still works) |
 | `[Keys]` | one key per emote | `None` | Optional direct key, for example `saluer = J` |
 

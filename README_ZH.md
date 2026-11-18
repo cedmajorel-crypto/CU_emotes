@@ -156,7 +156,7 @@ Casualties Unknown\                          (游戏文件夹)
 | `[Wheel]` | `SlicesPerPage` | `10` | 轮盘每页最多显示的表情数（4 到 12） |
 | `[Duo]` | `AcceptKey` | `U` | 接受双人表情邀请的备用按键 |
 | `[Keys]` | `DirectKeys` | `true` | 允许使用表情的快捷键 |
-| `[Gameplay]` | `SitRest` | `false` | 坐下后耐力恢复速度翻倍（联机时以房主的设置为准，对所有人生效） |
+| `[Gameplay]` | `SitRest` | `true` | 坐下后耐力恢复速度翻倍（联机时以房主的设置为准，对所有人生效）。默认开启：设为 `false` 即可关闭 |
 | `[Gameplay]` | `NoAutoSit` | `false` | 角色静止 12 秒后不再自动坐下（“坐下”表情仍可使用） |
 | `[Keys]` | 每个表情一个键 | `None` | 可选快捷键，例如 `saluer = J` |
 

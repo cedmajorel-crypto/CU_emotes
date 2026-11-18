@@ -166,7 +166,7 @@ Pas nécessaire pour jouer. Modifie `BepInEx\config\heuryus.cuemotes.cfg` avec l
 | `[Wheel]` | `SlicesPerPage` | `10` | Nombre maximum d'emotes par page de la roue (4 à 12) |
 | `[Duo]` | `AcceptKey` | `U` | Touche de secours pour accepter une offre d'emote à deux |
 | `[Keys]` | `DirectKeys` | `true` | Autorise les touches directes des emotes |
-| `[Gameplay]` | `SitRest` | `false` | Une fois assis, l'endurance remonte deux fois plus vite (en coop, le réglage de l'hôte vaut pour tous) |
+| `[Gameplay]` | `SitRest` | `true` | Une fois assis, l'endurance remonte deux fois plus vite (en coop, le réglage de l'hôte vaut pour tous). Activé par défaut : le mettre à `false` pour le couper |
 | `[Gameplay]` | `NoAutoSit` | `false` | Ton personnage ne s'assoit plus tout seul après 12 s sans bouger (l'emote S'asseoir marche toujours) |
 | `[Keys]` | une clé par emote | `None` | Touche directe facultative, par exemple `saluer = J` |
 
