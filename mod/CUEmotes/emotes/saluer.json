@@ -2,6 +2,11 @@
   "id": "saluer",
   "nom": { "EN": "Wave", "fr-FR": "Saluer de la main", "zh-CN": "挥手" },
   "duree": 3.0,
+  "phrases": {
+    "EN": ["Hi!", "Hey.", "Hello there.", ""],
+    "fr-FR": ["Salut !", "Hé.", "Coucou.", ""],
+    "zh-CN": ["嗨！", "嘿。", "你好。", ""]
+  },
   "chaines": [
     {
       "segments": ["UpArmF", "DownArmF", "HandF"],

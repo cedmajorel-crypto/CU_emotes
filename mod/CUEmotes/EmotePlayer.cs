@@ -18,6 +18,8 @@ namespace CUEmotes
         private sealed class Instance
         {
             public Body Body;
+            public string Phrase;     // phrase tirée, dite à PhraseA (« phraseDelai ») ; perdue si l'emote finit avant
+            public float PhraseA;
             public EmoteDefinition Def;
             public bool Locale;            // true = joueur de cette machine (ses interruptions sont annoncées au réseau)
             public float Debut;            // Time.time au démarrage (Time.time s'arrête quand le jeu est en pause)
@@ -33,8 +35,11 @@ namespace CUEmotes
             public Quaternion[][] PoseJeuRotation;
             public bool PoseJeuValide;          // vrai entre notre Postfix et le Prefix de l'image suivante
             public Limb[] Bras;                 // diagnostic JournalAngles : les six segments de bras (null = pas encore cherchés)
-            public Func<Vector3?> Cible;        // geste visé : point du monde que la main doit atteindre (null = pas de cible)
+            public Func<EmoteDefinition.Chaine, Vector3?> Cible;   // geste visé : point du monde que la main de cette chaîne doit atteindre (null = pas de cible)
             public bool ViseeEcrite;            // la ligne « geste visé » a déjà été écrite pour cette emote
+            // Geste visé : dernières rotations appliquées (bras, avant-bras) et sens du personnage, par chaîne, pour garder
+            // le même sens de rotation d'une image à l'autre (voir Continu).
+            public readonly Dictionary<EmoteDefinition.Chaine, float[]> DernieresVisees = new Dictionary<EmoteDefinition.Chaine, float[]>();
         }
 
         // Inactivité : le jeu compte dans Body.idleTime le temps passé sans bouger et, au-delà de 12 s, rejoue à chaque
@@ -128,7 +133,9 @@ namespace CUEmotes
             if (!b.grounded) return "jump or fall";
             // Pour le personnage d'un AUTRE joueur, sa commande de marche arrive avec un peu de retard (il peut sembler
             // marcher encore à l'instant où son geste commence) : on laisse 0,75 s ; c'est sa machine qui décide et envoie « stop ».
-            if (b.moveDir.x != 0f && (inst.Locale || Time.time - inst.Debut > 0.75f)) return "movement";
+            // Exception : la pose d'attente d'une offre (« attente », tope-là) tient pendant que le mod fait marcher ce
+            // personnage pour le placer (mode mannequin : l'offreur marche bras levé).
+            if (b.moveDir.x != 0f && (inst.Locale || Time.time - inst.Debut > 0.75f) && !(inst.Def.EstAttente && EmoteDuo.EnMarche(b))) return "movement";
             if (b.attackCooldown > 0f) return "attack";
             // Membre animé perdu en cours d'emote (amputation, arrachement) : le jeu désactive son objet et le marque.
             foreach (Limb[] chaine in inst.Chaines)
@@ -195,6 +202,13 @@ namespace CUEmotes
                         repli = true;
                     }
                 }
+                // Membres déjà animés par une chaîne précédente (son repli a pris ce bras) : chaîne sautée.
+                if (membres != null && DejaPris(r.Chaines, c, membres))
+                {
+                    r.Chaines[c] = new Limb[0];
+                    resume.Append(string.Join(">", ch.Segments)).Append(" skipped (limbs already used by another chain)");
+                    continue;
+                }
                 if (membres == null)
                 {
                     if (ch.Indispensable)
@@ -240,6 +254,15 @@ namespace CUEmotes
                     }
             r.Resume = resume.ToString();
             return r;
+        }
+
+        private static bool DejaPris(Limb[][] chaines, int jusquA, Limb[] membres)
+        {
+            for (int c = 0; c < jusquA; c++)
+                if (chaines[c] != null)
+                    foreach (Limb l in chaines[c])
+                        if (Array.IndexOf(membres, l) >= 0) return true;
+            return false;
         }
 
         // Message quand ni la chaîne ni son repli ne peuvent se jouer : « mains occupées », « mains manquantes »,
@@ -387,6 +410,48 @@ namespace CUEmotes
         // Démarrage / arrêt / suivi
         // ------------------------------------------------------------------
 
+        // Phrase au hasard dans la bulle du jeu (Talker), pour tout personnage qui joue l'emote sur cette machine : chaque
+        // PC tire la sienne, rien n'est envoyé (voir DireJeu).
+        public static void Parler(Body b, Newtonsoft.Json.Linq.JToken phrases, float delai, string id)
+        {
+            if (b == null || phrases == null) return;
+            List<string> liste = EmoteDefinition.PhrasesPour(phrases, Textes.Langue);
+            if (liste == null || liste.Count == 0) return;
+            string phrase = liste[UnityEngine.Random.Range(0, liste.Count)];
+            if (string.IsNullOrEmpty(phrase)) { Plugin.Logger.LogInfo($"Emote {id}: '{b.name}' stays silent (drawn)"); return; }
+            // Délai : tenu par le mod (Suivre), pas par Talker.TalkDelayed, dont la signature diffère entre la démo et le jeu
+            // complet (MissingMethodException en démo, test coop du 22/11/2026).
+            if (delai > 0f && _parBody.TryGetValue(b.GetInstanceID(), out Instance inst))
+            {
+                inst.Phrase = phrase;
+                inst.PhraseA = Time.time + delai;
+                return;
+            }
+            Dire(b, phrase, id);
+        }
+
+        private static void Dire(Body b, string phrase, string id)
+        {
+            if (b == null || b.talker == null) { Plugin.Logger.LogInfo($"Emote {id}: no speech bubble, phrase skipped"); return; }
+            // L'appel au jeu est dans sa propre méthode : si sa signature change un jour, l'erreur (levée à la compilation
+            // de cette méthode) est attrapée ici et ne casse jamais l'emote.
+            try { DireJeu(b, phrase); Plugin.Logger.LogInfo($"Emote {id}: '{b.name}' says \"{phrase}\""); }
+            catch (Exception ex) { Plugin.Logger.LogWarning($"Emote {id}: phrase skipped ({ex.GetType().Name}: {ex.Message})"); }
+        }
+
+        // Écrit directement dans la bulle (texte, puis Talker.Update l'affiche lettre par lettre avec le son de voix et
+        // l'efface). PAS Talker.Talk : Together l'intercepte (5.4.1 : un invité ne peut faire parler aucun personnage,
+        // diagnostic du 22/11/2026) et le relaie aux autres. Ainsi chaque PC tire et montre sa phrase, sans doublon.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void DireJeu(Body b, string phrase)
+        {
+            if (!b.conscious) throw new InvalidOperationException("character unconscious");
+            Talker t = b.talker;
+            t.currentString = phrase;
+            t.text.text = "";
+            t.timeSinceTalked = 0f;
+        }
+
         // Démarre l'emote sur un personnage. `locale` = joueur de cette machine. Renvoie false (avec la raison dans le
         // journal) si le personnage n'est pas debout ou si un membre manque : jamais d'exception.
         public static bool Demarrer(Body b, EmoteDefinition def, bool locale, string origine)
@@ -431,13 +496,21 @@ namespace CUEmotes
             _parBody[b.GetInstanceID()] = inst;
             string duree = def.Boucle ? $"looping, {def.Duree - def.DebutBoucle:F2} s per cycle after a {def.DebutBoucle:F2} s intro" : $"duration {def.Duree:F1} s";
             Plugin.Logger.LogInfo($"Emote {def.Id}: start on '{b.name}' ({origine}, {(locale ? "local" : "remote")}, {duree}, facing {(b.isRight ? "right" : "left")}, charType={b.charType}) — limbs: {resolution.Resume}");
+            try { Parler(b, def.Phrases, def.PhraseDelai, def.Id); }
+            catch (Exception ex) { Plugin.Logger.LogWarning($"Emote {def.Id}: phrase skipped ({ex.Message})"); }
             if (def.Action != null)
             {
                 try { EmoteActions.Lancer(b, def, locale); }
                 catch (Exception ex) { Plugin.Logger.LogError($"Emote {def.Id}: could not start the game routine '{def.Action}' ({ex.Message})"); }
             }
             // Avant les images : elles prennent l'ordre d'affichage de leur membre au moment où elles sont créées.
-            try { inst.Ordres = AppliquerOrdres(resolution.Ordres, chaines); }
+            try
+            {
+                inst.Ordres = AppliquerOrdres(resolution.Ordres, chaines);
+                // Tout le personnage passe devant (ou derrière) d'un cran : les décalages s'additionnent à ceux des chaînes
+                // et sont retirés un par un à l'arrêt (RestaurerOrdres).
+                if (def.OrdreCorps != 0) inst.Ordres = DecalerCorps(b, def.OrdreCorps, inst.Ordres);
+            }
             catch (Exception ex) { Plugin.Logger.LogError($"Emote {def.Id}: could not change the sorting order ({ex.Message})"); }
             // Tout de suite, sans attendre l'image suivante : un personnage assis est relevé avant que le jeu pose les membres.
             GarderActif(inst);
@@ -492,6 +565,7 @@ namespace CUEmotes
             if (b == null || !_parBody.TryGetValue(b.GetInstanceID(), out Instance inst)) return;
             RemettrePoseJeu(inst);
             GarderActif(inst);
+            if (inst.Phrase != null && Time.time >= inst.PhraseA) { string p = inst.Phrase; inst.Phrase = null; Dire(b, p, inst.Def.Id); }
             string raison = RaisonInterruption(inst);
             if (raison != null) Terminer(inst, raison, notifier: true);
         }
@@ -572,6 +646,29 @@ namespace CUEmotes
                     Plugin.Logger.LogInfo($"Sorting order of {m.Nom}: {avant} → {ordres[i].Value} ({m.Touches.Count} element(s) shifted by {delta:+0;-0})");
                 }
             }
+            return liste;
+        }
+
+        // Champ « ordreCorps » : chaque membre du personnage (et ce qu'il porte) reçoit le même décalage. L'ordre des
+        // membres entre eux ne change pas ; seul le personnage entier passe devant un autre qui le chevauche.
+        private static List<OrdreModifie> DecalerCorps(Body b, int delta, List<OrdreModifie> liste)
+        {
+            if (b.limbs == null) return liste;
+            int n = 0;
+            foreach (Limb membre in b.limbs)
+            {
+                if (membre == null) continue;
+                var m = new OrdreModifie { Membre = membre, Nom = membre.name, Delta = delta };
+                foreach (Renderer r in membre.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.sortingOrder += delta;
+                    m.Touches.Add(r);
+                }
+                if (liste == null) liste = new List<OrdreModifie>();
+                liste.Add(m);
+                n++;
+            }
+            Plugin.Logger.LogInfo($"Sorting order of the whole character '{b.name}': {n} limb(s) shifted by {delta:+0;-0}");
             return liste;
         }
 
@@ -757,7 +854,14 @@ namespace CUEmotes
 
                     if (vise != null) cumul = vise[Mathf.Min(i, 1)];   // la main suit l'avant-bras
                     else cumul += inst.Def.Angle(def, i, t) * sens;
-                    if (cumul != 0f) tr.RotateAround(pivot, Vector3.forward, cumul);
+                    if (vise == null && def.Absolu)
+                    {
+                        // Angle voulu par rapport au corps, quelle que soit la pose du jeu (regard vers la souris).
+                        float actuel = Mathf.DeltaAngle(b.transform.eulerAngles.z, tr.eulerAngles.z);
+                        float ecart = Mathf.DeltaAngle(actuel, cumul);
+                        if (ecart != 0f) tr.RotateAround(pivot, Vector3.forward, ecart);
+                    }
+                    else if (cumul != 0f) tr.RotateAround(pivot, Vector3.forward, cumul);
                 }
             }
         }
@@ -768,6 +872,12 @@ namespace CUEmotes
 
         // Donne (ou retire, avec null) une cible au geste en cours d'un personnage.
         public static void Viser(Body b, Func<Vector3?> cible)
+        {
+            Viser(b, cible != null ? (Func<EmoteDefinition.Chaine, Vector3?>)(_ => cible()) : null);
+        }
+
+        // Variante : un point par chaîne (câlin : chaque bras vise son endroit du dos).
+        public static void Viser(Body b, Func<EmoteDefinition.Chaine, Vector3?> cible)
         {
             if (b != null && _parBody.TryGetValue(b.GetInstanceID(), out Instance inst)) inst.Cible = cible;
         }
@@ -845,12 +955,24 @@ namespace CUEmotes
         // pendant l'entrée, tient, puis redescend ; pendant la tenue, l'avant-bras fait un léger va-et-vient.
         private static float[] AnglesVises(Instance inst, Limb[] chaine, EmoteDefinition.Chaine def, float t)
         {
-            Vector3? cible = inst.Cible();
+            Vector3? cible = inst.Cible(def);
             if (!cible.HasValue) return null;
             MesurerChaine(chaine, out Vector3 epaule, out Vector3 coude, out Vector3 poignet, out float l1, out float l2);
             if (l1 < 0.02f || l2 < 0.02f) return null;
 
-            Vector2 v = (Vector2)(cible.Value - epaule);
+            // Geste en étapes (« trajet », tope-là) : la main vise d'abord un point levé de son côté (« preparation »),
+            // puis glisse vers le point visé (« avance »), recule un peu après le choc (« recul »).
+            Vector3 point = cible.Value;
+            float poidsTrajet = -1f;
+            if (def.Trajet != null)
+            {
+                EmoteDefinition.Trajet(def, t, out poidsTrajet, out float avance, out float recul);
+                float avant = inst.Body.isRight ? 1f : -1f, longueur = l1 + l2;
+                float px = def.Preparation != null ? def.Preparation[0] : 0.25f, py = def.Preparation != null ? def.Preparation[1] : 0.85f;
+                Vector3 levee = epaule + new Vector3(avant * px * longueur, py * longueur, 0f);
+                point = Vector3.Lerp(levee, cible.Value, avance) - new Vector3(avant * recul, 0f, 0f);
+            }
+            Vector2 v = (Vector2)(point - epaule);
             float distance = v.magnitude;
             if (distance < 0.01f) return null;
             float d = Mathf.Clamp(distance, Mathf.Abs(l1 - l2) + 0.02f, l1 + l2 - 0.02f);   // hors de portée : bras tendu vers la cible
@@ -866,16 +988,21 @@ namespace CUEmotes
             float actuelAvantBras = Mathf.Atan2(poignet.y - coude.y, poignet.x - coude.x) * Mathf.Rad2Deg;
 
             // Poids du geste : 0 → 1 pendant l'entrée, 1 pendant la tenue, 1 → 0 pendant la sortie.
+            // En boucle (câlin) : l'entrée dure « debutBoucle », puis le geste tient sans sortie ; la caresse (tapotements)
+            // se répète à chaque tour de la partie [debutBoucle, duree] et vaut 0 aux deux bouts (la boucle se referme).
             float duree = inst.Def.Duree;
-            float entree = Mathf.Min(0.4f, duree / 3f);
-            float x = t < entree ? t / entree : (t > duree - entree ? (duree - t) / entree : 1f);
+            bool boucle = inst.Def.Boucle && inst.Def.DebutBoucle > 0.05f;
+            float entree = boucle ? inst.Def.DebutBoucle : Mathf.Min(0.4f, duree / 3f);
+            float sortie = boucle ? duree + 1f : duree - entree;   // en boucle : jamais atteinte
+            float x = t < entree ? t / entree : (t > sortie ? (duree - t) / entree : 1f);
             x = Mathf.Clamp01(x);
             float poids = x * x * (3f - 2f * x);
+            if (poidsTrajet >= 0f) poids = poidsTrajet;
 
             // Caresse : pendant la tenue, la main se soulève puis revient, « passages » fois.
             float caresse = 0f;
-            float tenue = duree - 2f * entree;
-            if (def.Caresse != null && tenue > 0.05f && t >= entree && t <= duree - entree)
+            float tenue = boucle ? duree - entree : duree - 2f * entree;
+            if (def.Trajet == null && def.Caresse != null && tenue > 0.05f && t >= entree && t <= entree + tenue)
             {
                 float phase = (t - entree) / tenue * Mathf.Max(1, def.Caresse.Passages);
                 float leve = 0.5f * (1f - Mathf.Cos(2f * Mathf.PI * phase));                // 0 → 1 → 0 à chaque passage
@@ -890,11 +1017,43 @@ namespace CUEmotes
                 Vector3 attacheMain = chaine.Length >= 3 ? Articulation(chaine[2]) : poignet;
                 Plugin.Logger.LogInfo($"Emote {inst.Def.Id}: measured points — shoulder ({epaule.x:F2};{epaule.y:F2}), elbow ({coude.x:F2};{coude.y:F2}), hand center ({poignet.x:F2};{poignet.y:F2}), hand attachment ({attacheMain.x:F2};{attacheMain.y:F2}), target ({cible.Value.x:F2};{cible.Value.y:F2})");
             }
+            // Rotation à appliquer depuis la pose du jeu. DeltaAngle prend le plus court chemin : près de 180° (main levée
+            // au-dessus de la tête, tope-là), un rien le faisait basculer de l'autre côté et l'avant-bras se pliait à
+            // l'envers pendant la montée ou la descente (Dune, 22/11/2026). On garde donc la rotation la plus proche de
+            // celle de l'image précédente ; à la première image, une grande rotation part vers l'avant.
+            float sensCorps = inst.Body.isRight ? 1f : -1f;
+            float dBras = Mathf.DeltaAngle(actuelBras, angleBras * Mathf.Rad2Deg);
+            float dAvantBras = Mathf.DeltaAngle(actuelAvantBras, angleAvantBras * Mathf.Rad2Deg);
+            if (inst.DernieresVisees.TryGetValue(def, out float[] precedentes) && precedentes[2] == sensCorps)
+            {
+                dBras = Continu(dBras, precedentes[0]);
+                dAvantBras = Continu(dAvantBras, precedentes[1]);
+            }
+            else
+            {
+                dBras = VersLAvant(dBras, sensCorps);
+                dAvantBras = VersLAvant(dAvantBras, sensCorps);
+            }
+            inst.DernieresVisees[def] = new[] { dBras, dAvantBras, sensCorps };
             return new[]
             {
-                poids * Mathf.DeltaAngle(actuelBras, angleBras * Mathf.Rad2Deg),
-                poids * Mathf.DeltaAngle(actuelAvantBras, angleAvantBras * Mathf.Rad2Deg) + caresse,
+                poids * dBras,
+                poids * dAvantBras + caresse,
             };
+        }
+
+        // Même angle à 360° près, le plus proche de `precedent`.
+        private static float Continu(float d, float precedent)
+        {
+            while (d - precedent > 180f) d -= 360f;
+            while (d - precedent < -180f) d += 360f;
+            return d;
+        }
+
+        // Grande rotation (plus de 90°) vers l'arrière : on prend plutôt le tour équivalent vers l'avant (sens du corps).
+        private static float VersLAvant(float d, float sens)
+        {
+            return d * sens < -90f ? d + 360f * sens : d;
         }
 
         // Point d'articulation d'un segment, en coordonnées monde (même convention que le jeu pour bonusRot).

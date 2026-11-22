@@ -4,6 +4,11 @@
   "type": "a_deux",
   "ordre": 2000,
   "duree": 2.6,
+  "phrasesCible": {
+    "EN": ["That feels nice.", "Thanks.", "Hehe.", ""],
+    "fr-FR": ["Ça fait du bien.", "Merci.", "Hihi.", ""],
+    "zh-CN": ["好舒服。", "谢谢。", "嘿嘿。", ""]
+  },
   "chaines": [
     {
       "segments": ["UpArmF", "DownArmF", "HandF"],

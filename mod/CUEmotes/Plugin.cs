@@ -15,7 +15,7 @@ namespace CUEmotes
     {
         public const string ModGUID = "heuryus.cuemotes";      // identifiant unique du mod (sert aussi de nom au fichier de config)
         public const string ModName = "CU Emotes";
-        public const string ModVersion = "1.1.0";
+        public const string ModVersion = "1.2.0";
         public const string CanalPrefixe = "cuemotes.";   // préfixe de tous nos futurs canaux réseau (CUCoreLib MultiplayerApi), pour ne jamais entrer en collision avec un autre mod
 
         // Journal du mod : chaque ligne apparaît dans BepInEx\LogOutput.log, préfixée par [Info   :CU Emotes]

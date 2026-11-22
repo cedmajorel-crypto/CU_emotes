@@ -44,6 +44,7 @@
     "cuemotes_reason_move_closer": "请靠近一些",
     "cuemotes_reason_old_version": "对方的版本不支持接受邀请",
     "cuemotes_reason_too_late": "太迟了",
+    "cuemotes_reason_busy": "已在进行双人表情",
     "cuemotes_reason_offerer_unable": "对方无法继续动作",
     "cuemotes_part_front_hand": "前侧手",
     "cuemotes_part_back_hand": "后侧手",
@@ -60,6 +61,9 @@
     "cuemotes_other_inventory": "对方打开了背包",
     "cuemotes_other_fell": "对方摔倒了",
     "cuemotes_other_unconscious": "对方失去了意识",
-    "cuemotes_player_n": "玩家 {0}"
+    "cuemotes_player_n": "玩家 {0}",
+    "cuemotes_need_player": "需要另一名玩家（联机）",
+    "cuemotes_offer_waiting": "等待其他玩家接受（右键或 {0}）…",
+    "cuemotes_offer_waiting_nokey": "等待其他玩家接受（右键）…"
   }
 }

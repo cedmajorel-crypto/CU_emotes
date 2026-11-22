@@ -64,6 +64,32 @@ namespace CUEmotes
         [JsonProperty("chaines")] public List<Chaine> Chaines = new List<Chaine>();
         [JsonProperty("images")] public List<Image> Images = new List<Image>();
         [JsonProperty("sprites")] public List<ModifSprite> Sprites = new List<ModifSprite>();
+        // Emote à deux (1.2) : geste joué par celui qui ACCEPTE (même format, sans type ni nom). Absent = la cible ne
+        // fait que fermer les yeux (caresser la tête).
+        [JsonProperty("partenaire")] public EmoteDefinition Partenaire;
+        // Facultatif : décalage d'ordre d'affichage appliqué à TOUS les membres du personnage pendant l'emote (0 à 40).
+        // Sert à faire passer un personnage entier devant l'autre quand ils se chevauchent (câlin : celui qui propose).
+        [JsonProperty("ordreCorps")] public int OrdreCorps;
+        // Emote à deux : les deux personnages ferment les yeux (sinon seule la cible).
+        [JsonProperty("yeuxFermes")] public bool YeuxFermes;
+        // Emote avec « partenaire » : le plus grand des deux s'accroupit (en partie) jusqu'à avoir les épaules au niveau
+        // de l'autre. Calculé sur chaque machine d'après les personnages affichés, rien n'est envoyé.
+        [JsonProperty("egaliserEpaules")] public bool EgaliserEpaules;
+        // Emote avec « partenaire » (tope-là, 22/11/2026) : c'est celui qui ACCEPTE qui vient se placer (sur sa machine),
+        // l'offreur l'attend. Sans ce champ : l'offreur se place (caresse, câlin).
+        [JsonProperty("accepteurMarche")] public bool AccepteurMarche;
+        // Pose de l'offreur pendant son offre puis pendant l'attente (tope-là : bras levé). Geste solo en boucle, joué
+        // par chaque machine sur le personnage de l'offreur ; le geste à deux le remplace au départ.
+        [JsonProperty("attente")] public EmoteDefinition Attente;
+        // Facultatif (1.2) : phrases dites au hasard au début du geste, dans la bulle du jeu, par langue :
+        // { "EN": ["Hi!", ""], "fr-FR": [...] } ; "" = silence (tiré comme les autres). Langue active, sinon l'anglais.
+        // Seul le personnage du joueur local parle (Together relaie ses paroles aux autres) ; un mannequin parle hors réseau.
+        [JsonProperty("phrases")] public JToken Phrases;
+        // Emote à deux sans « partenaire » (caresse) : phrases de celui qui reçoit le geste.
+        [JsonProperty("phrasesCible")] public JToken PhrasesCible;
+        [JsonProperty("phraseDelai")] public float PhraseDelai;   // s après le début avant la phrase (tope-là : au choc)
+        [JsonIgnore] public bool EstAttente;     // posé par Valider() sur le bloc « attente »
+        [JsonIgnore] public bool EstPartenaire;   // posé par Valider() sur le bloc « partenaire » (vise « rencontre » admise)
 
         // Sprite d'un membre remplacé pendant l'emote par une copie retouchée (ex. une main avec le pouce levé).
         // Coordonnées en pixels du sprite d'origine : origine en bas à gauche, y vers le haut (convention Unity) ;
@@ -95,15 +121,32 @@ namespace CUEmotes
             // Où poser la main en LARGEUR sur la tête du partenaire : 0 = bord de la tête du côté de celui qui caresse,
             // 0,5 = milieu. Viser le côté proche laisse les deux personnages plus écartés (le bras est court).
             [JsonProperty("cote")] public float Cote = 0.25f;
+            // Différence de hauteur maximale entre les deux personnages (unités du jeu) pour accepter l'emote.
+            [JsonProperty("hauteurMax")] public float HauteurMax = 2f;
         }
 
         public class Chaine
         {
             [JsonProperty("segments")] public string[] Segments;              // noms des membres, du parent vers l'enfant
             // Emote à deux : "tete" = le bras (2 premiers segments) est orienté par le calcul pour que la main arrive sur le
-            // haut de la tête du partenaire ; les « angles » ne servent alors que s'il n'y a pas de cible.
+            // haut de la tête du partenaire ; "dos" = sur son torse (câlin : « cote » proche de 1 = côté éloigné, le dos) ;
+            // "rencontre" = un point commun aux deux personnages, entre leurs épaules (tope-là) : « caresse.hauteur » =
+            // marge en unités au-dessus de la tête la plus basse, « caresse.cote » = demi-écart en unités entre les paumes.
+            // Les « angles » ne servent alors que s'il n'y a pas de cible.
             [JsonProperty("vise")] public string Vise;
-            [JsonProperty("caresse")] public Caresse Caresse;                 // facultatif : va-et-vient de l'avant-bras une fois la main posée
+            // true : les angles sont absolus (par rapport au corps), et non ajoutés à la pose du jeu. Le jeu penche
+            // lui-même torse et tête vers le point regardé (souris) : sans cela, le câlin penchait d'un côté seulement.
+            [JsonProperty("absolu")] public bool Absolu;
+            // Geste visé en étapes (tope-là, 22/11/2026), facultatif. Clés (temps, poids, avance, recul) : « poids » 0..1 =
+            // part de la pose visée (0 = pose du jeu) ; « avance » 0..1 = de la main levée (« preparation ») au point visé ;
+            // « recul » = unités de recul vers l'arrière du personnage (après le choc). Entre deux clés, le mouvement part
+            // doucement, accélère puis ralentit. 5e valeur facultative (courbe du tronçon qui MÈNE à cette clé) : 0 = douce,
+            // 1 = accélère jusqu'à la clé (frappe : pleine vitesse au choc), 2 = part vite puis s'amortit (recul), 3 = constante.
+            // Sans « trajet » : entrée / tenue / sortie habituelles et « caresse ».
+            [JsonProperty("trajet")] public float[][] Trajet;
+            // Main levée : [vers l'avant, vers le haut] depuis l'épaule, en fraction de la longueur du bras (défaut 0,25 ; 0,85).
+            [JsonProperty("preparation")] public float[] Preparation;
+            [JsonProperty("caresse")] public Caresse Caresse;                // facultatif : va-et-vient de l'avant-bras une fois la main posée
             [JsonProperty("enveloppe")] public float[][] Enveloppe;           // clés (temps, 0..1) ; absent = 1 partout
             [JsonProperty("angles")] public List<AnimationSegment> Angles;    // un par segment
             [JsonProperty("decalages")] public List<Decalage> Decalages;      // facultatif ; un par segment (null = aucun)
@@ -206,8 +249,23 @@ namespace CUEmotes
             foreach (Chaine c in Chaines)
             {
                 if (c.Segments == null || c.Segments.Length == 0) return "chain without 'segments'";
-                if (c.Vise != null && c.Vise != "tete") return "'vise' must be \"tete\" (or absent)";
+                if (c.Vise != null && c.Vise != "tete" && c.Vise != "dos" && c.Vise != "rencontre") return "'vise' must be \"tete\", \"dos\" or \"rencontre\" (or absent)";
+                if (c.Vise == "rencontre" && Partenaire == null && !EstPartenaire) return "'vise' \"rencontre\" needs a 'partenaire' block (both characters aim at the same point)";
                 if (c.Vise != null && c.Segments.Length < 2) return "a chain with 'vise' must have at least 2 segments";
+                if (c.Trajet != null)
+                {
+                    if (c.Vise == null) return "'trajet' is only used with 'vise'";
+                    int colonnes = c.Trajet.Length > 0 && c.Trajet[0] != null && c.Trajet[0].Length == 5 ? 5 : 4;
+                    string e = ValiderCles(c.Trajet, colonnes, "trajet");
+                    if (e != null) return e;
+                    if (c.Trajet[0][0] != 0f || Math.Abs(c.Trajet[c.Trajet.Length - 1][0] - Duree) > 0.001f) return "'trajet' must start at 0 and end at 'duree'";
+                    foreach (float[] k in c.Trajet)
+                    {
+                        if (k[1] < 0f || k[1] > 1f || k[2] < 0f || k[2] > 1f || k[3] < 0f || k[3] > 1f) return "'trajet': poids and avance must be 0..1, recul 0..1";
+                        if (k.Length == 5 && k[4] != 0f && k[4] != 1f && k[4] != 2f && k[4] != 3f) return "'trajet': the 5th value (curve) must be 0 (smooth), 1 (accelerates), 2 (slows down) or 3 (constant)";
+                    }
+                }
+                if (c.Preparation != null && c.Preparation.Length != 2) return "'preparation' must be [forward, up]";
                 string nomChaine = string.Join(">", c.Segments);
                 if (c.Angles == null || c.Angles.Count != c.Segments.Length)
                     return $"chain {nomChaine}: 'angles' must have as many entries as there are segments";
@@ -284,6 +342,57 @@ namespace CUEmotes
                         return $"sprite {ms.Segment}: 'auto' must have 'position' [x, y] and 'taille' [w, h] ≥ 1";
                 }
             }
+            string ep = ValiderPhrases(Phrases, "phrases") ?? ValiderPhrases(PhrasesCible, "phrasesCible");
+            if (ep != null) return ep;
+            if (PhrasesCible != null && (!ADeux || Partenaire != null)) return "'phrasesCible' is only used with \"type\": \"a_deux\" without 'partenaire' (put 'phrases' in 'partenaire' instead)";
+            if (PhraseDelai < 0f || PhraseDelai >= Duree) return "'phraseDelai' must be ≥ 0 and < 'duree'";
+            if (OrdreCorps < 0 || OrdreCorps > 40) return "'ordreCorps' must be between 0 and 40";
+            if (EgaliserEpaules && Partenaire == null) return "'egaliserEpaules' needs a 'partenaire' block";
+            if (AccepteurMarche && Partenaire == null) return "'accepteurMarche' needs a 'partenaire' block";
+            if (Attente != null)
+            {
+                if (!ADeux) return "'attente' is only used with \"type\": \"a_deux\"";
+                if (Attente.Partenaire != null || Attente.Attente != null || Attente.Type != "solo") return "'attente' must be a plain gesture (no 'type', 'partenaire' or 'attente')";
+                if (!Attente.Boucle) return "'attente' must loop (\"boucle\": true): it lasts as long as the offer";
+                if (string.IsNullOrWhiteSpace(Attente.Id)) Attente.Id = Id + ".attente";
+                Attente.EstAttente = true;
+                string ea = Attente.Valider();
+                if (ea != null) return "attente: " + ea;
+            }
+            if (Partenaire != null)
+            {
+                if (!ADeux) return "'partenaire' is only used with \"type\": \"a_deux\"";
+                if (Partenaire.Partenaire != null) return "'partenaire' cannot contain another 'partenaire'";
+                if (Partenaire.Type != "solo") return "'partenaire' must not have a 'type'";
+                if (Partenaire.Boucle != Boucle || Math.Abs(Partenaire.Duree - Duree) > 0.001f || Math.Abs(Partenaire.DebutBoucle - DebutBoucle) > 0.001f)
+                    return "'partenaire' must have the same 'boucle', 'debutBoucle' and 'duree' as the emote";
+                if (string.IsNullOrWhiteSpace(Partenaire.Id)) Partenaire.Id = Id + ".partenaire";
+                Partenaire.EstPartenaire = true;
+                string e = Partenaire.Valider();
+                if (e != null) return "partenaire: " + e;
+            }
+            return null;
+        }
+
+        // Phrases pour une langue (langue active, sinon "EN") ; null si aucune. "" = silence.
+        public static List<string> PhrasesPour(JToken phrases, string langue)
+        {
+            if (!(phrases is JObject o)) return null;
+            foreach (string cle in new[] { langue, "EN" })
+                if (cle != null && o[cle] is JArray a && a.Count > 0) return a.ToObject<List<string>>();
+            return null;
+        }
+
+        private static string ValiderPhrases(JToken phrases, string champ)
+        {
+            if (phrases == null || phrases.Type == JTokenType.Null) return null;
+            if (!(phrases is JObject o)) return $"'{champ}' must be an object {{ \"EN\": [...], \"fr-FR\": [...] }}";
+            foreach (JProperty p in o.Properties())
+            {
+                if (!(p.Value is JArray a) || a.Count == 0) return $"'{champ}': the value for language '{p.Name}' must be a non-empty list";
+                foreach (JToken t in a)
+                    if (t.Type != JTokenType.String) return $"'{champ}': language '{p.Name}' must only contain strings (\"\" = silence)";
+            }
             return null;
         }
 
@@ -310,6 +419,23 @@ namespace CUEmotes
         }
 
         // Angle (en degrés, sens du personnage non compris) du segment i de la chaîne c à l'instant t.
+        // Trajet d'un geste visé à l'instant t : poids, avance, recul (interpolation adoucie entre deux clés).
+        public static void Trajet(Chaine c, float t, out float poids, out float avance, out float recul)
+        {
+            float[][] k = c.Trajet;
+            int n = 0;
+            while (n < k.Length - 2 && t > k[n + 1][0]) n++;
+            float[] a = k[n], b = k[Math.Min(n + 1, k.Length - 1)];
+            float x = b[0] > a[0] ? Math.Max(0f, Math.Min(1f, (t - a[0]) / (b[0] - a[0]))) : 1f;
+            int courbe = b.Length >= 5 ? (int)b[4] : 0;
+            if (courbe == 1) x = x * x * x;
+            else if (courbe == 2) { float y = 1f - x; x = 1f - y * y * y; }
+            else if (courbe == 0) x = x * x * (3f - 2f * x);
+            poids = a[1] + (b[1] - a[1]) * x;
+            avance = a[2] + (b[2] - a[2]) * x;
+            recul = a[3] + (b[3] - a[3]) * x;
+        }
+
         public float Angle(Chaine c, int i, float t)
         {
             AnimationSegment a = c.Angles[i];

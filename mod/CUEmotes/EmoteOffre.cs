@@ -42,6 +42,7 @@ namespace CUEmotes
 
         private sealed class Offre
         {
+            public float DernierMessage = -100f;   // offre locale : dernier affichage du message d'attente (aide)
             public uint Joueur;
             public bool Locale;
             public Body Corps;
@@ -87,6 +88,14 @@ namespace CUEmotes
             if (joueur == null || def == null) return;
             // Mode de test seul ([Debug] TestPatAtCursor, hors session) : le geste se joue tout de suite, la main vise le curseur.
             if (EmoteDuo.TestSolo(joueur, def)) return;
+            // Aide (1.2) : sans aucun autre joueur ayant le mod, une offre ne servirait à rien. (Le mode mannequin, lui,
+            // est pris avant, dans Commande.)
+            if (EmoteNet.NombrePairs == 0 && !EmoteNet.ModeBoucle)
+            {
+                Plugin.Logger.LogInfo($"Offer {def.Id}: not made — no other player with CU Emotes here (help message shown)");
+                if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("need_player"));
+                return;
+            }
             uint moi = EmoteNet.IdLocal();
 
             Offre enCours = Locale();
@@ -100,6 +109,7 @@ namespace CUEmotes
             string refus = null;
             if (!joueur.conscious) refus = "unconscious";
             else if (!joueur.standing) refus = "on_ground";
+            else if (EmoteDuo.EnPaire(joueur)) refus = "busy";
             else if (_finPrecedente.TryGetValue(moi, out float fin) && Time.time - fin < Delai)
                 refus = $"wait:{Mathf.CeilToInt(Delai - (Time.time - fin))}";
             string detail = "";
@@ -121,11 +131,44 @@ namespace CUEmotes
             _offres[moi] = o;
             Plugin.Logger.LogInfo($"Offer {def.Id} #{o.Numero}: made by the local player (player {moi}), valid for {Duree:F0} s, gesture planned with: {membres} — {EmoteNet.Instant()}");
             EmoteNet.EnvoyerAuxPairsDuo(CanalOffre, new JObject { ["id"] = moi, ["emote"] = def.Id, ["n"] = o.Numero, ["duree"] = Duree });
+            // Pose d'attente (tope-là : bras levé), jouée ici ; les autres machines la jouent à la réception de l'offre.
+            // Locale : si elle s'arrête ici (mouvement…), le « stop » habituel l'arrête aussi chez les autres.
+            if (def.Attente != null) EmotePlayer.Demarrer(joueur, def.Attente, locale: true, origine: "offer pose");
+            AfficherAttente(o);
         }
 
-        private static void Retirer(Offre o, string raison, bool envoyer)
+        // Aide (1.2) : tant que notre offre est ouverte, « en attente qu'un joueur accepte (clic droit ou <AcceptKey>)… ».
+        // Une alerte du jeu dure 6 s : on la renouvelle toutes les 5 s, et on l'efface quand l'offre se termine.
+        private static string TexteAttente()
+        {
+            KeyCode touche = Plugin.ToucheAccepter != null ? Plugin.ToucheAccepter.Value : KeyCode.None;
+            return touche == KeyCode.None ? Textes.T("offer_waiting_nokey") : Textes.T("offer_waiting", touche.ToString());
+        }
+
+        private static void AfficherAttente(Offre o)
+        {
+            if (PlayerCamera.main == null) return;
+            o.DernierMessage = Time.time;
+            PlayerCamera.main.DoAlert(TexteAttente());
+        }
+
+        private static void EffacerAttente()
+        {
+            PlayerCamera cam = PlayerCamera.main;
+            if (cam != null && cam.alertText != null && cam.alertText.text == TexteAttente()) cam.alertTime = 0f;
+        }
+
+        private static void Retirer(Offre o, string raison, bool envoyer, bool garderPose = false)
         {
             _offres.Remove(o.Joueur);
+            if (o.Locale) EffacerAttente();
+            // La pose d'attente finit avec l'offre, sauf si l'offre est prise d'une emote où l'accepteur vient se placer :
+            // l'offreur garde alors le bras levé jusqu'au départ du geste (qui la remplace) ou jusqu'à l'abandon.
+            if (o.Def.Attente != null && o.Corps != null && EmotePlayer.Courante(o.Corps) == o.Def.Attente)
+            {
+                if (garderPose) { if (!o.Locale) GarderPose(o.Corps, o.Def); }
+                else EmotePlayer.Arreter(o.Corps, "offer ended (" + raison + ")", notifier: o.Locale);
+            }
             _finPrecedente[o.Joueur] = Time.time;
             if (o.Icone != null) UnityEngine.Object.Destroy(o.Icone.gameObject);
             Plugin.Logger.LogInfo($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur} ({(o.Locale ? "local" : "remote")}): withdrawn — {raison}");
@@ -174,6 +217,7 @@ namespace CUEmotes
 
                 if (_offres.TryGetValue(id, out Offre ancienne)) Retirer(ancienne, "replaced by a new offer", envoyer: false);
                 _offres[id] = new Offre { Joueur = id, Locale = false, Corps = corps, Def = def, Numero = n, Fin = Time.time + duree };
+                if (def.Attente != null) EmotePlayer.Demarrer(corps, def.Attente, locale: false, origine: "offer pose, player " + id);
                 Plugin.Logger.LogInfo($"Offer {def.Id} #{n} from player {id}: visible here for {duree:F0} s");
             }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Network: unreadable offer ({ex.Message})"); }
@@ -194,8 +238,16 @@ namespace CUEmotes
                     return;
                 }
                 Body offreur = o.Corps;
-                Retirer(o, "withdrawal received: " + raison, envoyer: false);
-                if (raison == "taken by player " + EmoteNet.IdLocal()) EmoteDuo.AttendreArrivee(id, offreur);
+                EmoteDefinition def = o.Def;
+                bool prise = raison.StartsWith("taken by player ");
+                Retirer(o, "withdrawal received: " + raison, envoyer: false, garderPose: prise && def.AccepteurMarche);
+                if (raison == "taken by player " + EmoteNet.IdLocal())
+                {
+                    // Tope-là : c'est nous (l'accepteur) qui allons nous placer devant l'offreur, qui nous attend bras levé.
+                    if (def.AccepteurMarche && PlayerCamera.main != null && PlayerCamera.main.body != null)
+                        EmoteDuo.PreparerVenue(PlayerCamera.main.body, offreur, id, def, o.Numero);
+                    else EmoteDuo.AttendreArrivee(id, offreur);
+                }
             }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Network: unreadable withdrawal ({ex.Message})"); }
         }
@@ -208,6 +260,7 @@ namespace CUEmotes
         {
             // Le clic d'acceptation reste retiré au jeu jusqu'à ce que le bouton soit relâché.
             if (_clicEnCours && !Input.GetKey(KeyBinds.GetBind("iteminteract"))) _clicEnCours = false;
+            if (_posesGardees.Count > 0) SuivrePosesGardees();
             if (_offres.Count == 0) return;
             var liste = new List<Offre>(_offres.Values);
             foreach (Offre o in liste)
@@ -221,13 +274,16 @@ namespace CUEmotes
                         if (Time.time >= o.Fin) fin = "expired";
                         else if (!o.Corps.conscious) fin = "lost consciousness";
                         else if (!o.Corps.standing) fin = "fell to the ground";
-                        else if (EmotePlayer.EstActive(o.Corps)) fin = "emote started";
+                        else if (o.Def.Attente != null && EmotePlayer.Courante(o.Corps) != o.Def.Attente)
+                            fin = EmotePlayer.EstActive(o.Corps) ? "emote started" : "offer pose interrupted";
+                        else if (o.Def.Attente == null && EmotePlayer.EstActive(o.Corps)) fin = "emote started";
                         else
                         {
                             string perdu = EmotePlayer.RaisonIndisponible(o.Corps, o.Def, out _);
                             if (perdu != null) fin = "gesture no longer possible (" + perdu + ")";
                         }
                         if (fin != null) { Retirer(o, fin, envoyer: true); continue; }
+                        if (Time.time - o.DernierMessage > 5f) AfficherAttente(o);
                     }
                     else if (o.Acceptee >= 0f && Time.time - o.Acceptee > AttenteReponse)
                     {
@@ -337,11 +393,22 @@ namespace CUEmotes
             float distance = o.Corps != null ? Vector2.Distance(joueurLocal.transform.position, o.Corps.transform.position) : float.MaxValue;
             if (o.Acceptee >= 0f) refus = "already_accepted";
             else if (!joueurLocal.conscious) refus = "unconscious";
+            else if (EmoteDuo.EnPaire(joueurLocal)) refus = "busy";
             else if ((loin = EmoteDuo.TropLoin(o.Corps, joueurLocal, o.Def)) != null) refus = loin;   // l'offre reste valable : on peut se rapprocher
             else if (EmoteNet.NiveauDuoDe(o.Joueur) < 2) refus = "old_version";
+            // Câlin (1.2) : celui qui accepte fait aussi un geste ; on vérifie qu'il le peut AVANT que l'offreur marche.
+            string detail = "";
+            if (refus == null && o.Def.Partenaire != null)
+            {
+                if (!joueurLocal.standing) refus = "on_ground";
+                else if (joueurLocal.inWater) refus = "in_water";
+                else if (joueurLocal.currentClimbable != null) refus = "climbing";
+                else if (!joueurLocal.grounded) refus = "in_air";
+                else refus = EmotePlayer.RaisonIndisponible(joueurLocal, o.Def.Partenaire, out detail);   // bras, mains libres
+            }
             if (refus != null)
             {
-                Plugin.Logger.LogInfo($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: acceptance ({moyen}) refused here — {refus}");
+                Plugin.Logger.LogInfo($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: acceptance ({moyen}) refused here — {refus}{(detail != "" ? " | " + detail : "")}");
                 if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("cant_accept", Textes.Raison(refus)));
                 return;
             }
@@ -387,6 +454,13 @@ namespace CUEmotes
                 // Gagné : l'offre est retirée chez tout le monde, puis l'offreur se place (EmoteDuo) avant d'annoncer le départ.
                 EmoteDefinition def = o.Def;
                 Body corps = o.Corps;
+                if (def.AccepteurMarche)
+                {
+                    // Tope-là : l'accepteur vient se placer (sur sa machine) ; on l'attend, bras levé.
+                    Retirer(o, "taken by player " + accepteur, envoyer: true, garderPose: true);
+                    EmoteDuo.AttendreVenue(corps, cible, accepteur, def);
+                    return;
+                }
                 Retirer(o, "taken by player " + accepteur, envoyer: true);
                 EmoteDuo.Preparer(corps, cible, accepteur, def, n);
             }
@@ -400,8 +474,45 @@ namespace CUEmotes
             int tick = EmoteNet.TickLocal();
             int depart = tick < 0 ? -1 : (tick + MargeDepart) % 65536;
             Plugin.Logger.LogInfo($"Two-player emote {def.Id} #{n}: start, player {moi} (offerer) with player {accepteur}; start tick sent {depart} (not used yet)");
-            EmoteNet.EnvoyerAuxPairsDuo(CanalDepart, new JObject { ["id"] = moi, ["avec"] = accepteur, ["emote"] = def.Id, ["n"] = n, ["depart"] = depart });
+            EmoteNet.EnvoyerAuxPairsDuo(CanalDepart, new JObject { ["id"] = moi, ["avec"] = accepteur, ["emote"] = def.Id, ["n"] = n, ["depart"] = depart, ["par"] = moi });
             EmoteDuo.Demarrer(corps, cible, moi, accepteur, def, offreurLocal: true, origine: "two-player with player " + accepteur);
+        }
+
+        // Chez l'accepteur, une fois placé devant l'offreur (« accepteurMarche », tope-là) : c'est lui qui annonce le départ.
+        // Le message garde la forme habituelle (« id » = l'offreur, « avec » = l'accepteur) ; « par » dit qui l'envoie.
+        internal static void PartirAccepteur(Body moi, Body offreur, uint idOffreur, EmoteDefinition def, int n)
+        {
+            uint id = EmoteNet.IdLocal();
+            int tick = EmoteNet.TickLocal();
+            int depart = tick < 0 ? -1 : (tick + MargeDepart) % 65536;
+            Plugin.Logger.LogInfo($"Two-player emote {def.Id} #{n}: start, player {idOffreur} (offerer) with player {id} (us, in position); start tick sent {depart} (not used yet)");
+            EmoteNet.EnvoyerAuxPairsDuo(CanalDepart, new JObject { ["id"] = idOffreur, ["avec"] = id, ["emote"] = def.Id, ["n"] = n, ["depart"] = depart, ["par"] = id });
+            EmoteDuo.Demarrer(offreur, moi, idOffreur, id, def, offreurLocal: false, origine: "two-player, player " + idOffreur + " with us");
+        }
+
+        // Pose d'attente gardée après la prise de l'offre (machines autres que l'offreur) : filet si ni le départ ni le
+        // « stop » de l'offreur n'arrivent, elle s'arrête d'elle-même après ce délai.
+        private static readonly List<KeyValuePair<Body, float>> _posesGardees = new List<KeyValuePair<Body, float>>();
+        private static readonly Dictionary<Body, EmoteDefinition> _defPosesGardees = new Dictionary<Body, EmoteDefinition>();
+
+        private static void GarderPose(Body corps, EmoteDefinition def)
+        {
+            _posesGardees.RemoveAll(kv => kv.Key == corps);
+            _posesGardees.Add(new KeyValuePair<Body, float>(corps, Time.time + 8f));
+            _defPosesGardees[corps] = def.Attente;
+        }
+
+        private static void SuivrePosesGardees()
+        {
+            for (int i = _posesGardees.Count - 1; i >= 0; i--)
+            {
+                Body corps = _posesGardees[i].Key;
+                bool finie = corps == null || !_defPosesGardees.TryGetValue(corps, out EmoteDefinition pose) || EmotePlayer.Courante(corps) != pose;
+                if (!finie && Time.time < _posesGardees[i].Value) continue;
+                if (!finie) EmotePlayer.Arreter(corps, "offer pose: nothing received, stopped after 8 s", notifier: false);
+                if (corps != null) _defPosesGardees.Remove(corps);
+                _posesGardees.RemoveAt(i);
+            }
         }
 
         // Chez les autres joueurs (dont l'accepteur) : l'offreur annonce le départ, son geste est joué sur son personnage.
@@ -415,19 +526,28 @@ namespace CUEmotes
                 int n = payload.Value<int?>("n") ?? 0;
                 int depart = payload.Value<int?>("depart") ?? -1;
                 Plugin.Logger.LogInfo($"Network: received {CanalDepart} from player {offreur} with player {accepteur}, emote {emote}, #{n}, start tick {depart} (not used yet), {EmoteNet.Ecoule(payload)}");
+                uint par = payload.Value<uint?>("par") ?? offreur;   // 1.2 : l'accepteur peut annoncer le départ (tope-là)
                 uint moi = EmoteNet.IdLocal();
-                if (EmoteNet.SessionActive && offreur == moi) return;   // notre propre annonce
+                if (EmoteNet.SessionActive && par == moi) return;   // notre propre annonce
+                bool offreurLocal = offreur == moi;
+                if (offreurLocal && !EmoteDuo.AttendVenue(accepteur))
+                {
+                    // Nous (l'offreur) avons déjà renoncé : l'accepteur s'arrête, rien ne part.
+                    Plugin.Logger.LogInfo($"Two-player emote {emote} #{n}: start from player {accepteur} ignored, we are no longer waiting for them");
+                    EmoteNet.EnvoyerAuxPairsDuo(EmoteDuo.CanalRompre, new JObject { ["id"] = moi, ["offreur"] = moi, ["raison"] = "no longer waiting" });
+                    return;
+                }
                 if (accepteur == moi) Plugin.Logger.LogInfo($"Two-player emote {emote} #{n}: our acceptance is confirmed by player {offreur}");
 
                 EmoteDefinition def = EmoteLibrary.Trouver(emote);
                 if (def == null || !def.ADeux) { Plugin.Logger.LogInfo($"Start from player {offreur} ignored: two-player emote '{emote}' unknown here"); return; }
-                Body corps = EmoteNet.CorpsDe(offreur);
+                Body corps = offreurLocal && PlayerCamera.main != null ? PlayerCamera.main.body : EmoteNet.CorpsDe(offreur);
                 if (corps == null) { Plugin.Logger.LogInfo($"Start from player {offreur} ignored: no displayed character for them"); return; }
                 // Filet : si le retrait n'est pas encore arrivé, l'offre est retirée ici.
                 if (_offres.TryGetValue(offreur, out Offre o) && !o.Locale) Retirer(o, "start received", envoyer: false);
                 // La cible : notre personnage si c'est nous qui avons accepté, sinon celui affiché ici pour l'accepteur.
                 Body cible = accepteur == moi && PlayerCamera.main != null ? PlayerCamera.main.body : EmoteNet.CorpsDe(accepteur);
-                EmoteDuo.Demarrer(corps, cible, offreur, accepteur, def, offreurLocal: false, origine: $"two-player, player {offreur} with player {accepteur}");
+                EmoteDuo.Demarrer(corps, cible, offreur, accepteur, def, offreurLocal: offreurLocal, origine: $"two-player, player {offreur} with player {accepteur}");
             }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Network: unreadable start message ({ex.Message})"); }
         }

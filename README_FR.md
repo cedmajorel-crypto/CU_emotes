@@ -97,12 +97,14 @@ Casualties Unknown\                          (dossier du jeu)
             ├── emotes\
             │   ├── applaudir.json
             │   ├── asseoir.json
+            │   ├── calin.json
             │   ├── caresser.json
             │   ├── danse.json
             │   ├── ebrouer.json
             │   ├── haussement.json
             │   ├── pouce.json
-            │   └── saluer.json
+            │   ├── saluer.json
+            │   └── tope.json
             └── Locales\
                 ├── EN-heuryus.cuemotes.json
                 ├── fr-FR-heuryus.cuemotes.json
@@ -116,10 +118,16 @@ principal.
 ## Utilisation
 
 - **Roue d'emotes** : maintiens **Y**, vise une emote, relâche **Y**. **Échap**, ou relâcher au centre, annule. Au-delà de 10 emotes, la molette change de page.
-- **8 emotes** : Saluer de la main, Pouce levé, Haussement d'épaules, Applaudir, Petite danse, Caresser la tête, S'asseoir, Se secouer.
+- **10 emotes** : Saluer de la main, Pouce levé, Haussement d'épaules, Applaudir, Petite danse, S'asseoir, Se secouer, et trois emotes à deux : Caresser la tête, Câlin, Tope-là.
 - **Emotes en boucle** (Applaudir, Petite danse) : elles durent jusqu'à ce que tu bouges ou que tu les re-choisisses dans la roue.
-- **S'asseoir** : tu restes assis jusqu'à ce que tu bouges. **Se secouer** : chasse l'eau ; trempé, ça te sèche un peu et coûte de l'endurance ; un message te prévient quand tu es déjà presque sec.
-- **Emote à deux : Caresser la tête.** La choisir fait une offre : une icône apparaît au-dessus de ta tête pendant 8 secondes, pour les joueurs autour de toi. Un autre joueur accepte d'un **clic droit sur l'icône**, ou avec la touche **U**. Tu viens alors te placer devant lui, tu te tournes vers lui et tu lui caresses la tête ; il ferme les yeux. Chacun peut arrêter à tout moment en bougeant, en sautant, en attaquant, en lançant un objet ou en ouvrant l'inventaire.
+- **S'asseoir** : tu restes assis jusqu'à ce que tu bouges ; une fois assis, ton endurance remonte deux fois plus vite (réglage `SitRest`, activé par défaut). **Se secouer** : chasse l'eau ; trempé, ça te sèche un peu et coûte de l'endurance ; un message te prévient quand tu es déjà presque sec.
+- **Emotes à deux** (Caresser la tête, Câlin, Tope-là). En choisir une fait une offre : une icône apparaît au-dessus de ta tête pendant 8 secondes, pour les joueurs autour de toi, et un message te rappelle qu'il faut attendre. Un autre joueur accepte d'un **clic droit sur l'icône**, ou avec la touche **U**.
+  - **Caresser la tête** : tu viens te placer devant lui et tu lui caresses la tête ; il ferme les yeux.
+  - **Câlin** : tu viens te placer contre lui et vous vous prenez dans les bras ; le plus grand des deux se baisse un peu. Le câlin dure jusqu'à ce que l'un de vous bouge.
+  - **Tope-là** : tu lèves la main dès ton offre ; c'est l'autre joueur qui vient se placer devant toi, puis vous tapez dans la main.
+  - Chacun peut arrêter à tout moment en bougeant, en sautant, en attaquant, en lançant un objet ou en ouvrant l'inventaire.
+  - Sans autre joueur ayant le mod, le message « Il faut un autre joueur (coop) » s'affiche et aucune offre n'est faite.
+- **Phrases** : pendant Saluer, Câlin, Tope-là, et quand on te caresse la tête, ton personnage dit parfois une petite phrase au hasard (« Salut ! », « Merci. »…), ou rien. Chaque joueur fait son propre tirage : la phrase peut être différente d'un écran à l'autre.
 - **Coop** : chaque emote est vue par les autres joueurs qui ont le mod.
 - **Langues** : anglais, français et chinois simplifié, selon la langue du jeu (anglais par défaut).
 
@@ -132,7 +140,7 @@ principal.
   - sinon : vérifie que le dossier `CUEmotes` est directement dans
     `BepInEx\plugins\` (pas `BepInEx\plugins\CUEmotes\CUEmotes\`) et que
     `CUCoreLib.dll` est dans `BepInEx\plugins\`. `BepInEx\LogOutput.log` doit
-    contenir `Loading [CU Emotes 1.1.0]`.
+    contenir `Loading [CU Emotes 1.2.0]`.
 - **Pas de bouton MP** dans le menu principal :
   - vérifie que `BepInEx\plugins\Together\` existe et que le jeu a été lancé
     par Steam ;
@@ -143,17 +151,17 @@ principal.
 - **« CU Emotes: different versions »** au début d'une partie : un joueur a
   une autre version de CU Emotes. Tout le monde installe le même fichier .zip
   de CU Emotes ; chaque `BepInEx\LogOutput.log` doit montrer
-  `Loading [CU Emotes 1.1.0]`.
+  `Loading [CU Emotes 1.2.0]`.
 
 ## Limites connues
 
 - **La coop a été testée sur la démo** (Casualties Together 5.4.1, deux joueurs). **Le jeu complet a été testé en solo seulement** : la coop sur le jeu complet est en bêta.
 - **Pas testé à 3 joueurs ou plus.**
-- **Personnages** : testé avec le personnage de base, Milky et Dune (Milky et Dune en personnages non joueurs posés avec la console du jeu, pas joués).
+- **Personnages** : testé avec le personnage de base, Milky et Dune (Milky et Dune en personnages non joueurs posés avec la console du jeu, pas joués). Le câlin n'a pas été testé entre Milky et Dune.
 - Avec un skin qui remplace la main, le pouce n'est pas dessiné (le geste reste joué).
 - **Prothèses** (jeu complet) : testé en solo pendant le développement (avant
   la 1.0), avec un bras avant en prothèse : les emotes marchaient ; un bras
-  amputé aussi. Pas retesté en 1.0, pas testé en coop.
+  amputé aussi. Pas retesté depuis la 1.0, pas testé en coop.
 - Une emote est refusée dans certains états (en l'air, au sol, inconscient, dans l'eau, en train de grimper, bras manquant…) ; la raison s'affiche en bas de l'écran. En l'air, l'emote attend l'atterrissage pendant 1 seconde au plus.
 
 ## Facultatif : réglages
@@ -170,7 +178,7 @@ Pas nécessaire pour jouer. Modifie `BepInEx\config\heuryus.cuemotes.cfg` avec l
 | `[Gameplay]` | `NoAutoSit` | `false` | Ton personnage ne s'assoit plus tout seul après 12 s sans bouger (l'emote S'asseoir marche toujours) |
 | `[Keys]` | une clé par emote | `None` | Touche directe facultative, par exemple `saluer = J` |
 
-Noms des emotes dans la section `[Keys]` : `saluer` (Saluer de la main), `pouce` (Pouce levé), `haussement` (Haussement d'épaules), `applaudir` (Applaudir), `danse` (Petite danse), `caresser` (Caresser la tête), `asseoir` (S'asseoir), `ebrouer` (Se secouer).
+Noms des emotes dans la section `[Keys]` : `saluer` (Saluer de la main), `pouce` (Pouce levé), `haussement` (Haussement d'épaules), `applaudir` (Applaudir), `danse` (Petite danse), `caresser` (Caresser la tête), `calin` (Câlin), `tope` (Tope-là), `asseoir` (S'asseoir), `ebrouer` (Se secouer).
 
 Les sections `[Debug]` et `[Network]` servent au développement : laisse-les telles quelles.
 
@@ -184,6 +192,7 @@ Pas nécessaire pour jouer. Copie un des fichiers de `emotes\`, donne-lui un nou
 - `type` : `solo` (par défaut) ou `a_deux` (emote à deux, proposée à un joueur proche).
 - `ordre` : place dans la roue. `icone` : PNG facultatif de 24×24 à côté du JSON.
 - `chaines` : les parties du corps qui bougent (par exemple `UpArmF > DownArmF > HandF`), avec des clés `[temps, angle]`.
+- `phrases` (facultatif) : phrases dites au hasard au début de l'emote, par langue : `{ "EN": ["Hi!", ""], "fr-FR": ["Salut !", ""] }` (`""` = rien).
 
 **En coop, les deux joueurs doivent avoir le même fichier JSON.** Si l'autre joueur ne l'a pas, il ne voit simplement pas ton emote ; il n'y a pas d'erreur.
 

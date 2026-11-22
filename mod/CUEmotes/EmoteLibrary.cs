@@ -24,6 +24,9 @@ namespace CUEmotes
             int avant = Emotes.Count;
             Plugin.Logger.LogInfo($"Hot reload ({touche}): reading the emote JSON files again...");
             Charger(_dossierPlugin, _config);
+            // La roue ne reconstruit sa page que si la page ou le nombre d'emotes change : sans cela, elle gardait les
+            // anciennes définitions après F5 (constaté le 22/11/2026 : « ecart » du câlin resté à 0,85).
+            EmoteWheel.Rafraichir();
             Plugin.Logger.LogInfo($"Hot reload ({touche}): {Emotes.Count} emote(s) loaded (before: {avant}); emotes already playing keep their old values until they end");
         }
 

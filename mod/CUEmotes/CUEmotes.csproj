@@ -6,7 +6,7 @@
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>$(ProjectName)</AssemblyName>
     <Product>CU Emotes - emotes for Casualties: Unknown</Product>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <!-- Publication : aucun chemin local dans le DLL, pas d'identifiant de commit dans la version. -->
     <PathMap>$(MSBuildProjectDirectory)=CUEmotes</PathMap>
     <Deterministic>true</Deterministic>

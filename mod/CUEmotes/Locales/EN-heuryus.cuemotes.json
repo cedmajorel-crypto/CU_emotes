@@ -44,6 +44,7 @@
     "cuemotes_reason_move_closer": "move closer",
     "cuemotes_reason_old_version": "the other player's version can't accept offers",
     "cuemotes_reason_too_late": "too late",
+    "cuemotes_reason_busy": "already in a two-player emote",
     "cuemotes_reason_offerer_unable": "the other player can no longer do it",
     "cuemotes_part_front_hand": "front hand",
     "cuemotes_part_back_hand": "back hand",
@@ -60,6 +61,9 @@
     "cuemotes_other_inventory": "the other player opened the inventory",
     "cuemotes_other_fell": "the other player fell",
     "cuemotes_other_unconscious": "the other player passed out",
-    "cuemotes_player_n": "player {0}"
+    "cuemotes_player_n": "player {0}",
+    "cuemotes_need_player": "Needs another player (co-op)",
+    "cuemotes_offer_waiting": "Waiting for someone to accept (right-click or {0})…",
+    "cuemotes_offer_waiting_nokey": "Waiting for someone to accept (right-click)…"
   }
 }

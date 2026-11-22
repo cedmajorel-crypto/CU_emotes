@@ -1,0 +1,81 @@
+{
+  "id": "tope",
+  "nom": { "EN": "High five", "fr-FR": "Tope-là", "zh-CN": "击掌" },
+  "type": "a_deux",
+  "ordre": 2020,
+  "duree": 1.4,
+  "phrases": {
+    "EN": ["Nice!", "Yeah!", "Up top!", ""],
+    "fr-FR": ["Bien joué !", "Ouais !", "Tope là !", ""],
+    "zh-CN": ["漂亮！", "好耶！", "击掌！", ""]
+  },
+  "phraseDelai": 0.5,
+  "ordreCorps": 25,
+  "accepteurMarche": true,
+  "attente": {
+    "boucle": true,
+    "debutBoucle": 0.3,
+    "duree": 1.3,
+    "chaines": [
+      { "segments": ["Head"], "absolu": true, "angles": [ { "cles": [[0, 0], [0.3, 10], [1.3, 10]] } ] },
+      {
+        "segments": ["UpArmF", "DownArmF", "HandF"],
+        "indispensable": true,
+        "mainLibre": true,
+        "repli": { "segments": ["UpArmB", "DownArmB", "HandB"], "ordres": [null, 150, 160], "mainLibre": true },
+        "angles": [
+          { "cles": [[0, 0], [0.3, 185], [1.3, 185]] },
+          { "cles": [[0, 0], [0.3, 0], [1.3, 0]] },
+          { "cles": [[0, 0], [1.3, 0]] }
+        ]
+      }
+    ]
+  },
+  "chaines": [
+    { "segments": ["UpTorso", "Head"], "absolu": true, "angles": [ { "cles": [[0, 0], [0.35, 3], [0.52, -12], [0.9, -6], [1.4, 0]] }, { "cles": [[0, 10], [0.35, 12], [0.52, 27], [0.9, 21], [1.4, 0]] } ] },
+    {
+      "segments": ["UpArmF", "DownArmF", "HandF"],
+      "indispensable": true,
+      "complet": true,
+      "mainLibre": true,
+      "vise": "rencontre",
+      "trajet": [[0, 1, 0, 0, 0], [0.35, 1, 0, 0, 0], [0.52, 1, 1, 0, 1], [0.66, 1, 1, 0.5, 2], [0.9, 1, 1, 0.5, 0], [1.4, 0, 1, 0.5, 0]],
+      "preparation": [-0.1, 0.9],
+      "caresse": { "amplitude": 0, "passages": 1, "hauteur": 0.1, "ecart": 2.6, "cote": 0.12, "hauteurMax": 1.5 },
+      "repli": { "segments": ["UpArmB", "DownArmB", "HandB"], "ordres": [null, 150, 160], "mainLibre": true },
+      "angles": [
+        { "cles": [[0, 0], [0.35, 150], [0.95, 150], [1.4, 0]] },
+        { "cles": [[0, 0], [1.4, 0]] },
+        { "cles": [[0, 0], [1.4, 0]] }
+      ]
+    }
+  ],
+  "partenaire": {
+    "duree": 1.4,
+    "phrases": {
+      "EN": ["Nice!", "Yeah!", "Up top!", ""],
+      "fr-FR": ["Bien joué !", "Ouais !", "Tope là !", ""],
+      "zh-CN": ["漂亮！", "好耶！", "击掌！", ""]
+    },
+    "phraseDelai": 0.5,
+    "chaines": [
+      { "segments": ["UpTorso", "Head"], "absolu": true, "angles": [ { "cles": [[0, 0], [0.35, 3], [0.52, -12], [0.9, -6], [1.4, 0]] }, { "cles": [[0, 0], [0.35, 12], [0.52, 27], [0.9, 21], [1.4, 0]] } ] },
+      {
+        "segments": ["UpArmF", "DownArmF", "HandF"],
+        "indispensable": true,
+        "complet": true,
+        "mainLibre": true,
+        "vise": "rencontre",
+        "trajet": [[0, 0, 0, 0, 0], [0.35, 1, 0, 0, 0], [0.52, 1, 1, 0, 1], [0.66, 1, 1, 0.5, 2], [0.9, 1, 1, 0.5, 0], [1.4, 0, 1, 0.5, 0]],
+        "preparation": [-0.1, 0.9],
+        "caresse": { "amplitude": 0, "passages": 1, "hauteur": 0.1, "ecart": 2.6, "cote": 0.12, "hauteurMax": 1.5 },
+        "repli": { "segments": ["UpArmB", "DownArmB", "HandB"], "ordres": [null, 130, 140], "mainLibre": true },
+        "angles": [
+          { "cles": [[0, 0], [0.35, 150], [0.95, 150], [1.4, 0]] },
+          { "cles": [[0, 0], [1.4, 0]] },
+          { "cles": [[0, 0], [1.4, 0]] }
+        ]
+      }
+    ]
+  }
+}

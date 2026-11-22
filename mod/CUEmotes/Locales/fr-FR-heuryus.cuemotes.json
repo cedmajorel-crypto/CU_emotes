@@ -44,6 +44,7 @@
     "cuemotes_reason_move_closer": "rapproche-toi",
     "cuemotes_reason_old_version": "la version de l'autre joueur ne gère pas l'acceptation",
     "cuemotes_reason_too_late": "trop tard",
+    "cuemotes_reason_busy": "déjà dans une emote à deux",
     "cuemotes_reason_offerer_unable": "l'autre joueur ne peut plus faire le geste",
     "cuemotes_part_front_hand": "main avant",
     "cuemotes_part_back_hand": "main arrière",
@@ -60,6 +61,9 @@
     "cuemotes_other_inventory": "l'autre joueur a ouvert l'inventaire",
     "cuemotes_other_fell": "l'autre joueur est tombé",
     "cuemotes_other_unconscious": "l'autre joueur s'est évanoui",
-    "cuemotes_player_n": "le joueur {0}"
+    "cuemotes_player_n": "le joueur {0}",
+    "cuemotes_need_player": "Il faut un autre joueur (coop)",
+    "cuemotes_offer_waiting": "En attente qu'un joueur accepte (clic droit ou {0})…",
+    "cuemotes_offer_waiting_nokey": "En attente qu'un joueur accepte (clic droit)…"
   }
 }

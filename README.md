@@ -94,12 +94,14 @@ Casualties Unknown\                          (game folder)
             ├── emotes\
             │   ├── applaudir.json
             │   ├── asseoir.json
+            │   ├── calin.json
             │   ├── caresser.json
             │   ├── danse.json
             │   ├── ebrouer.json
             │   ├── haussement.json
             │   ├── pouce.json
-            │   └── saluer.json
+            │   ├── saluer.json
+            │   └── tope.json
             └── Locales\
                 ├── EN-heuryus.cuemotes.json
                 ├── fr-FR-heuryus.cuemotes.json
@@ -113,10 +115,16 @@ the main menu.
 ## Usage
 
 - **Emote wheel**: hold **Y**, point at an emote, release **Y**. Press **Esc**, or release in the centre, to cancel. With more than 10 emotes, the mouse wheel changes page.
-- **8 emotes**: Wave, Thumbs up, Shrug, Clap, Dance, Head pat, Sit down, Shake off.
+- **10 emotes**: Wave, Thumbs up, Shrug, Clap, Dance, Sit down, Shake off, and three duo emotes: Head pat, Hug, High five.
 - **Looping emotes** (Clap, Dance) run until you move or pick them again in the wheel.
-- **Sit down** keeps you seated until you move. **Shake off** shakes the water off: when you are soaked it dries you a little and costs some stamina; a message tells you when you are already almost dry.
-- **Duo emote: Head pat.** Choosing it makes an offer: an icon appears above your head for 8 seconds, for the players around you. Another player accepts with a **right-click on the icon**, or the **U** key. You then walk up to them, turn to face them and pat their head; they close their eyes. Either player can stop at any time by moving, jumping, attacking, throwing or opening the inventory.
+- **Sit down** keeps you seated until you move; once seated, your stamina recovers twice as fast (`SitRest` setting, on by default). **Shake off** shakes the water off: when you are soaked it dries you a little and costs some stamina; a message tells you when you are already almost dry.
+- **Duo emotes** (Head pat, Hug, High five). Choosing one makes an offer: an icon appears above your head for 8 seconds, for the players around you, and a message reminds you to wait. Another player accepts with a **right-click on the icon**, or the **U** key.
+  - **Head pat**: you walk up to them and pat their head; they close their eyes.
+  - **Hug**: you walk up to them and you hug; the taller one leans down a little. The hug lasts until one of you moves.
+  - **High five**: you raise your hand as soon as you offer; the other player walks up to you, then you high five.
+  - Either player can stop at any time by moving, jumping, attacking, throwing or opening the inventory.
+  - With no other player who has the mod, the message "Needs another player (co-op)" is shown and no offer is made.
+- **Phrases**: during Wave, Hug, High five, and when your head is patted, your character sometimes says a short random line ("Hi!", "Thanks."…), or nothing. Each player rolls their own: the line can differ from one screen to the other.
 - **Co-op**: every emote is seen by the other players who have the mod.
 - **Languages**: English, French and Simplified Chinese, following the game's language (English by default).
 
@@ -128,7 +136,7 @@ the main menu.
   - otherwise: check that the `CUEmotes` folder is directly in
     `BepInEx\plugins\` (not `BepInEx\plugins\CUEmotes\CUEmotes\`) and that
     `CUCoreLib.dll` is in `BepInEx\plugins\`. `BepInEx\LogOutput.log` must
-    contain `Loading [CU Emotes 1.1.0]`.
+    contain `Loading [CU Emotes 1.2.0]`.
 - **No MP button** in the main menu:
   - check that `BepInEx\plugins\Together\` exists and that the game was
     launched through Steam;
@@ -137,17 +145,17 @@ the main menu.
     main menu to turn it back on (the game restarts).
 - **"CU Emotes: different versions"** at the start of a game: a player has
   another version of CU Emotes. Everyone installs the same CU Emotes .zip file;
-  each `BepInEx\LogOutput.log` must show `Loading [CU Emotes 1.1.0]`.
+  each `BepInEx\LogOutput.log` must show `Loading [CU Emotes 1.2.0]`.
 
 ## Known limitations
 
 - **Co-op was tested on the demo** (Casualties Together 5.4.1, two players). **The full game was tested in solo only**: co-op on the full game is in beta.
 - **Not tested with 3 or more players.**
-- **Characters**: tested with the base character, Milky and Dune (Milky and Dune as non-player characters spawned with the game console, not played).
+- **Characters**: tested with the base character, Milky and Dune (Milky and Dune as non-player characters spawned with the game console, not played). The hug was not tested between Milky and Dune.
 - With a skin that replaces the hand, the thumbs up is not drawn (the gesture is still played).
 - **Prosthetics** (full game): tested in solo during development (before 1.0),
   with a prosthetic front arm: the emotes worked; an amputated arm too. Not
-  retested in 1.0, not tested in co-op.
+  retested since 1.0, not tested in co-op.
 - An emote is refused in some states (in the air, on the ground, unconscious, in water, climbing, missing arm…); the reason is shown at the bottom of the screen. In the air, the emote waits up to 1 second for the landing.
 
 ## Optional: settings
@@ -164,7 +172,7 @@ Not needed to play. Edit `BepInEx\config\heuryus.cuemotes.cfg` with a text edito
 | `[Gameplay]` | `NoAutoSit` | `false` | Your character no longer sits down by itself after 12 s without moving (the Sit down emote still works) |
 | `[Keys]` | one key per emote | `None` | Optional direct key, for example `saluer = J` |
 
-Emote names in the `[Keys]` section: `saluer` (Wave), `pouce` (Thumbs up), `haussement` (Shrug), `applaudir` (Clap), `danse` (Dance), `caresser` (Head pat), `asseoir` (Sit down), `ebrouer` (Shake off).
+Emote names in the `[Keys]` section: `saluer` (Wave), `pouce` (Thumbs up), `haussement` (Shrug), `applaudir` (Clap), `danse` (Dance), `caresser` (Head pat), `calin` (Hug), `tope` (High five), `asseoir` (Sit down), `ebrouer` (Shake off).
 
 The `[Debug]` and `[Network]` sections are development tools: leave them as they are.
 
@@ -178,6 +186,7 @@ Not needed to play. Copy one of the files in `emotes\`, give it a new `id`, and 
 - `type`: `solo` (default) or `a_deux` (duo emote, offered to a nearby player).
 - `ordre`: position in the wheel. `icone`: optional 24×24 PNG next to the JSON.
 - `chaines`: the moving body parts (for example `UpArmF > DownArmF > HandF`) with key frames `[time, angle]`.
+- `phrases` (optional): lines said at random when the emote starts, per language: `{ "EN": ["Hi!", ""], "fr-FR": ["Salut !", ""] }` (`""` = nothing).
 
 **In co-op, both players need the same JSON file.** If the other player does not have it, they simply do not see your emote; there is no error.
 

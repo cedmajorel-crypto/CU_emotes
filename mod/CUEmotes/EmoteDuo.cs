@@ -44,6 +44,11 @@ namespace CUEmotes
             public float Direction;      // -1, 0, +1 : sens de marche demandé au jeu
             public bool Mannequin;       // test seul : la cible est un personnage non-joueur, rien n'est envoyé
             public float PlaceDepuis = -1f;
+            public float Sens;                // câlin : côté figé au départ (+1 = la cible est à droite) ; 0 = suivre les têtes
+            // 1.2 (tope-là, « accepteurMarche ») : le marcheur (toujours le joueur local, champ « Offreur ») peut être
+            // l'ACCEPTEUR qui vient se placer devant l'offreur (champ « Cible ») ; « Accepteur » est alors l'id de l'offreur.
+            public bool MarcheurAccepteur;
+            public EmoteDefinition DefMarcheur, DefBut;   // geste du marcheur et geste de l'autre (rôle principal / « partenaire »)
         }
 
         // Geste à deux en cours, tel que cette machine l'affiche.
@@ -54,6 +59,9 @@ namespace CUEmotes
             public EmoteDefinition Def;
             public bool OffreurLocal, CibleLocale;
             public bool ReleveEcrit;
+            public float Sens;            // câlin : côté figé au départ (+1 = la cible est à droite de l'offreur) ; 0 = suivre les têtes
+            public float AccroupiOffreur, AccroupiCible;   // « egaliserEpaules » : accroupi voulu (0 à 1) de chacun
+            public float DernierJournalAccroupi = -10f;
         }
 
         // Chez celui qui a accepté : l'offreur est en train de venir (entre « offre prise » et le départ du geste).
@@ -62,6 +70,11 @@ namespace CUEmotes
             public uint IdOffreur;
             public Body Offreur;
             public float Fin;            // Time.time au-delà duquel on n'attend plus (filet si aucun message n'arrive)
+            // 1.2 (tope-là) : c'est l'OFFREUR (nous) qui attend que l'accepteur vienne se placer. « IdOffreur » = notre id,
+            // « Offreur » = le personnage de l'accepteur (vers qui se tourner), « IdAutre » = l'id de l'accepteur.
+            public bool CoteOffreur;
+            public uint IdAutre;
+            public EmoteDefinition Def;
         }
 
         private static Attente _attente;
@@ -80,7 +93,8 @@ namespace CUEmotes
             float dx = Mathf.Abs(Centre(cible).x - Centre(offreur).x);
             float dy = Mathf.Abs(Centre(cible).y - Centre(offreur).y);
             if (dx > portee + MarcheMax) { Plugin.Logger.LogInfo($"Distance: {dx:F1} units, maximum {portee + MarcheMax:F1}"); return "move_closer"; }
-            if (dy > HauteurMax) { Plugin.Logger.LogInfo($"Distance: heights too different ({dy:F1} units, maximum {HauteurMax:F1})"); return "move_closer"; }
+            float hMax = HauteurMaxDe(def);
+            if (dy > hMax) { Plugin.Logger.LogInfo($"Distance: heights too different ({dy:F1} units, maximum {hMax:F1})"); return "move_closer"; }
             return null;
         }
 
@@ -90,8 +104,50 @@ namespace CUEmotes
 
         public static void Preparer(Body offreur, Body cible, uint accepteur, EmoteDefinition def, int numero, bool mannequin = false)
         {
-            _marche = new Marche { Offreur = offreur, Cible = cible, Accepteur = accepteur, Def = def, Numero = numero, Debut = Time.time, Mannequin = mannequin };
+            _marche = new Marche { Offreur = offreur, Cible = cible, Accepteur = accepteur, Def = def, Numero = numero, Debut = Time.time, Mannequin = mannequin, DefMarcheur = def, DefBut = def.Partenaire };
+            if (mannequin) CouperContact(offreur, cible);
+            // Mode mannequin d'une emote où l'accepteur marche (tope-là) : le mannequin ne peut pas marcher, c'est le joueur
+            // qui se place, bras levé (pose d'attente), puis le mannequin lève et tape en décalé.
+            if (mannequin && def.Attente != null) EmotePlayer.Demarrer(offreur, def.Attente, locale: true, origine: "offer pose (mannequin)");
+            if (def.Partenaire != null && offreur != null && cible != null) _marche.Sens = SensEntre(offreur, cible);
             Plugin.Logger.LogInfo($"Two-player emote {def.Id} #{numero}: offerer moving into position towards player {accepteur} (distance {Vector2.Distance(Centre(offreur), Centre(cible)):F1} units)");
+        }
+
+        // Chez l'accepteur (« accepteurMarche », tope-là) : c'est nous qui allons nous placer devant l'offreur.
+        public static void PreparerVenue(Body moi, Body offreur, uint idOffreur, EmoteDefinition def, int numero)
+        {
+            _marche = new Marche { Offreur = moi, Cible = offreur, Accepteur = idOffreur, Def = def, Numero = numero, Debut = Time.time, MarcheurAccepteur = true, DefMarcheur = def.Partenaire, DefBut = def };
+            if (moi != null && offreur != null) _marche.Sens = SensEntre(moi, offreur);
+            Plugin.Logger.LogInfo($"Two-player emote {def.Id} #{numero}: we accepted, moving into position in front of player {idOffreur} (distance {Vector2.Distance(Centre(moi), Centre(offreur)):F1} units)");
+        }
+
+        // Chez l'offreur (« accepteurMarche ») : l'accepteur vient se placer ; on l'attend tourné vers lui, bras levé.
+        public static void AttendreVenue(Body offreur, Body accepteur, uint idAccepteur, EmoteDefinition def)
+        {
+            _attente = new Attente { IdOffreur = EmoteNet.IdLocal(), Offreur = accepteur, Fin = Time.time + DureeMarcheMax + 2.5f, CoteOffreur = true, IdAutre = idAccepteur, Def = def };
+            Plugin.Logger.LogInfo($"Two-player emote {def.Id}: offer taken by player {idAccepteur}, they are coming into position (moving cancels)");
+        }
+
+        // L'offreur (nous) attend-il encore cet accepteur ?
+        public static bool AttendVenue(uint idAccepteur) => _attente != null && _attente.CoteOffreur && _attente.IdAutre == idAccepteur;
+
+        // Ce personnage est-il en train d'être placé par le mod ? (sa pose d'attente n'est alors pas interrompue par la marche)
+        public static bool EnMarche(Body b) => b != null && _marche != null && _marche.Offreur == b;
+
+        // Fin de l'attente côté offreur sans geste : on baisse le bras (le « stop » habituel prévient les autres).
+        private static void FinVenue(Attente a, string raison, bool prevenir)
+        {
+            Body moi = PlayerCamera.main != null ? PlayerCamera.main.body : null;
+            if (moi != null && a.Def != null && a.Def.Attente != null && EmotePlayer.Courante(moi) == a.Def.Attente)
+                EmotePlayer.Arreter(moi, "waiting ended (" + raison + ")");
+            Plugin.Logger.LogInfo($"Two-player emote {a.Def?.Id}: we stop waiting for player {a.IdAutre} — {raison}");
+            if (prevenir) EmoteNet.EnvoyerAuxPairsDuo(CanalRompre, new JObject { ["id"] = EmoteNet.IdLocal(), ["offreur"] = EmoteNet.IdLocal(), ["raison"] = raison });
+        }
+
+        // Point visé pendant la marche, vu du marcheur.
+        private static Vector3 PointMarche(Marche m)
+        {
+            return PointPour(m.Offreur, m.Cible, m.DefMarcheur, m.DefBut, PremiereVisee(m.DefMarcheur), m.Sens);
         }
 
         private static void SuivreMarche()
@@ -104,23 +160,27 @@ namespace CUEmotes
             else if (!m.Offreur.conscious || !m.Offreur.standing) echec = "the offerer fell";
             else if (!m.Cible.conscious) echec = "the target lost consciousness";
             else if (Time.time - m.Debut > DureeMarcheMax) echec = "could not get into position";
-            else if (!EmotePlayer.MesurerBras(m.Offreur, m.Def, out Vector3 epaule, out float portee)) echec = "gesture no longer possible";
+            else if (!EmotePlayer.MesurerBras(m.Offreur, m.DefMarcheur, out Vector3 epaule, out float portee)) echec = "gesture no longer possible";
             else
             {
                 EmotePlayer.Relever(m.Offreur);
                 EmotePlayer.Relever(m.Cible);   // la cible, telle qu'elle est affichée ici, est debout avant qu'on mesure
-                Vector3 tete = PointCaresse(m.Cible, m.Def, m.Offreur);
+                Vector3 tete = PointMarche(m);
                 float distance = Vector2.Distance(epaule, tete);
                 float dx = tete.x - epaule.x;
                 float dy = tete.y - epaule.y;
                 float versCible = Mathf.Sign(Centre(m.Cible).x - Centre(m.Offreur).x);
                 if (versCible == 0f) versCible = m.Offreur.isRight ? 1f : -1f;
+                if (m.Sens != 0f) versCible = m.Sens;   // câlin : côté figé au départ (les têtes se croisent en fin d'approche)
 
                 // L'offreur se tourne d'abord vers la cible (même immobile). Tant que ses membres ne sont pas du bon
                 // côté (l'épaule du bras qui caresse doit être devant, vers la cible), on ne mesure rien.
                 bool deFace = (m.Offreur.isRight ? 1f : -1f) == versCible;   // lu AVANT le demi-tour : ses membres ne suivent qu'à l'image suivante
-                Tourner(m.Offreur, m.Cible);
-                if (EstHote()) Tourner(m.Cible, m.Offreur);   // voir Tourner : l'hôte retourne aussi le personnage de l'invité
+                // Emote où les deux s'enlacent (1.2) : la cible doit aussi faire face, sinon son demi-tour la décalerait
+                // d'environ une unité après la mesure (leçon de la 0.9.4). Le délai de placement (3 s) borne l'attente.
+                if (m.Def.Partenaire != null && (m.Cible.isRight ? 1f : -1f) != -versCible) deFace = false;
+                Orienter(m.Offreur, m.Cible, m.Sens);
+                if (EstHote() || m.Mannequin) Orienter(m.Cible, m.Offreur, -m.Sens);   // voir Tourner : l'hôte retourne aussi le personnage de l'invité ; un mannequin est local
 
                 // « avance » = distance horizontale de l'épaule au point visé, comptée VERS la cible : négative si la
                 // cible est passée derrière l'offreur. Elle doit tomber entre un minimum (les deux personnages ne se
@@ -133,6 +193,20 @@ namespace CUEmotes
                 // de la tête : « decalage » = de combien elle est en avant (+) ou en arrière (−). L'avance visée est donc
                 // l'écart voulu moins ce décalage, sans dépasser ce que le bras atteint.
                 float decalage = (Centre(m.Cible).x - Centre(m.Offreur).x) * versCible - avance;
+                // Câlin (vise « dos ») : l'écart se règle directement de l'épaule au point visé, pas entre les têtes. La
+                // tête mesurée d'un mannequin tourné à droite est ~1 unité à côté de son corps (test du 22/11/2026) :
+                // l'offreur placé à droite ne trouvait aucune place.
+                EmoteDefinition.Chaine visee = PremiereVisee(m.Def);
+                if (visee != null && visee.Vise != "tete") decalage = 0f;
+                // Puis (22/11/2026) : écart mesuré d'épaule à épaule. Réglé sur le bord du dos, il collait les corps
+                // quand la cible est mince (Milky : 0,35 à 0,47 entre les épaules, contre 0,85 entre deux SAW-01).
+                // Puis (22/11/2026, 3e test) : écart mesuré entre les PIVOTS des torses. En marchant, le jeu penche torse
+                // et bras vers la souris autour de ce pivot (Body.cs l. 3815, ~12° en regardant à droite, ~0 à gauche) :
+                // l'épaule mesurée bougeait, et l'offreur finissait ~0,1 plus près en regardant à droite. Le pivot, lui,
+                // ne bouge pas. « decalage » = ce qu'il faut ajouter à l'avance (épaule → point visé) pour avoir l'écart
+                // entre pivots ; il est mesuré à la même image, donc l'inclinaison s'annule.
+                if (visee != null && visee.Vise != "tete" && m.Def.Partenaire != null)   // « dos » (câlin) et « rencontre » (tope-là)
+                    decalage = ((PivotTorseX(m.Cible) - tete.x) - (PivotTorseX(m.Offreur) - epaule.x)) * versCible;
                 float ecartVoulu = EcartVoulu(m.Def);
                 float but = Mathf.Min(avanceMax - 0.03f, ecartVoulu - decalage);
                 bool brasTropCourt = ecartVoulu - decalage > avanceMax - 0.03f;
@@ -181,8 +255,9 @@ namespace CUEmotes
                     if (immobile || Time.time - m.PlaceDepuis > 0.6f)
                     {
                         _marche = null;
-                        Plugin.Logger.LogInfo($"Two-player emote {m.Def.Id} #{m.Numero}: offerer in position after {Time.time - m.Debut:F2} s (target point {distance:F2} units from the shoulder: {avance:F2} ahead [allowed {avanceMin:F2} to {avanceMax:F2}], {dy:F2} in height; arm length {portee:F2}; heads {Mathf.Abs(Centre(m.Cible).x - Centre(m.Offreur).x):F2} units apart for {ecartVoulu:F2} wanted{(brasTropCourt ? " (arm too short for this gap)" : "")}; target head width {LargeurTete(m.Cible):F2}; speed {vitesse:F1})");
-                        EmoteOffre.Partir(m.Offreur, m.Cible, m.Accepteur, m.Def, m.Numero);
+                        Plugin.Logger.LogInfo($"Two-player emote {m.Def.Id} #{m.Numero}: offerer in position after {Time.time - m.Debut:F2} s (target point {distance:F2} units from the shoulder: {avance:F2} ahead [allowed {avanceMin:F2} to {avanceMax:F2}], {dy:F2} in height; arm length {portee:F2}; heads {Mathf.Abs(Centre(m.Cible).x - Centre(m.Offreur).x):F2} units apart for {ecartVoulu:F2} wanted{(brasTropCourt ? " (arm too short for this gap)" : "")}; target head width {LargeurTete(m.Cible):F2}; speed {vitesse:F1}{EcartsCalin(m.Offreur, m.Cible, m.Def)})");
+                        if (m.MarcheurAccepteur) EmoteOffre.PartirAccepteur(m.Offreur, m.Cible, m.Accepteur, m.Def, m.Numero);
+                        else EmoteOffre.Partir(m.Offreur, m.Cible, m.Accepteur, m.Def, m.Numero);
                     }
                 }
             }
@@ -192,7 +267,12 @@ namespace CUEmotes
             if (m.Offreur != null) m.Offreur.moveDir = Vector2.zero;
             Plugin.Logger.LogInfo($"Two-player emote {m.Def.Id} #{m.Numero}: abandoned while getting into position — {echec}");
             if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_cancelled"));
-            if (!m.Mannequin) EmoteNet.EnvoyerAuJoueur(EmoteOffre.CanalRefus, m.Accepteur, new JObject { ["id"] = EmoteNet.IdLocal(), ["n"] = m.Numero, ["raison"] = echec });
+            if (m.Def.Attente != null && m.Offreur != null && EmotePlayer.Courante(m.Offreur) == m.Def.Attente)
+                EmotePlayer.Arreter(m.Offreur, "positioning abandoned");   // mannequin : la pose d'attente du joueur
+            if (m.MarcheurAccepteur)
+                // Nous (l'accepteur) renonçons : l'offreur cesse de nous attendre et baisse le bras.
+                EmoteNet.EnvoyerAuxPairsDuo(CanalRompre, new JObject { ["id"] = EmoteNet.IdLocal(), ["offreur"] = m.Accepteur, ["raison"] = echec });
+            else if (!m.Mannequin) EmoteNet.EnvoyerAuJoueur(EmoteOffre.CanalRefus, m.Accepteur, new JObject { ["id"] = EmoteNet.IdLocal(), ["n"] = m.Numero, ["raison"] = echec });
         }
 
         // ------------------------------------------------------------------
@@ -212,16 +292,35 @@ namespace CUEmotes
                 Plugin.Logger.LogInfo($"Two-player emote {def.Id}: no displayed character for the target (player {idCible}), gesture played without aiming");
                 return true;
             }
-            EmotePlayer.Viser(offreur, () => cible != null ? PointCaresse(cible, def, offreur) : (Vector3?)null);
+            // Câlin : côtés figés dès le départ (mesurés sur les torses, voir SensEntre), pour le dos visé et les demi-tours.
+            // Pris sur le sens de l'offreur, que la marche a tourné vers la cible : au contact, les torses se chevauchent
+            // et SensEntre se trompait (Milky, 3 fois sur 3, test du 22/11/2026).
+            float sens = def.Partenaire != null ? (offreur.isRight ? 1f : -1f) : 0f;
+            EmotePlayer.Viser(offreur, (EmoteDefinition.Chaine c) => cible != null ? PointPour(offreur, cible, def, def.Partenaire, c, sens) : (Vector3?)null);
             Body local = PlayerCamera.main != null ? PlayerCamera.main.body : null;
+            // Emote où la cible a son propre geste (câlin) : il part en même temps, visé sur l'offreur. S'il ne peut pas
+            // partir (bras pris, au sol...), le geste de l'offreur s'arrête aussi : la paire est une unité.
+            if (def.Partenaire != null)
+            {
+                bool cibleLocaleIci = !offreurLocal && cible == local;
+                if (!EmotePlayer.Demarrer(cible, def.Partenaire, locale: cibleLocaleIci, origine: origine + ", partner role"))
+                {
+                    Plugin.Logger.LogInfo($"Two-player emote {def.Id}: the partner gesture could not start on '{cible.name}', pair cancelled");
+                    EmotePlayer.Arreter(offreur, "partner gesture impossible", notifier: offreurLocal);
+                    if (cibleLocaleIci) EmoteNet.EnvoyerAuxPairsDuo(CanalRompre, new JObject { ["id"] = idCible, ["offreur"] = idOffreur, ["raison"] = "unable" });
+                    return false;
+                }
+                EmotePlayer.Viser(cible, (EmoteDefinition.Chaine c) => offreur != null ? PointPour(cible, offreur, def.Partenaire, def, c, -sens) : (Vector3?)null);
+            }
+            else EmotePlayer.Parler(cible, def.PhrasesCible, def.PhraseDelai, def.Id + " (target)");   // caresse : celui qui la reçoit
             if (_attente != null && _attente.IdOffreur == idOffreur) _attente = null;   // l'offreur est arrivé, le geste commence
             _paires.RemoveAll(p => p.Offreur == offreur || p.Cible == cible);
             _paires.Add(new Paire
             {
                 Offreur = offreur, Cible = cible, IdOffreur = idOffreur, IdCible = idCible, Def = def,
-                OffreurLocal = offreurLocal, CibleLocale = !offreurLocal && cible == local,
+                OffreurLocal = offreurLocal, CibleLocale = !offreurLocal && cible == local, Sens = sens,
             });
-            Plugin.Logger.LogInfo($"Two-player emote {def.Id}: '{offreur.name}' (player {idOffreur}) pets '{cible.name}' (player {idCible}), at {Vector2.Distance(Centre(offreur), Centre(cible)):F1} units");
+            Plugin.Logger.LogInfo($"Two-player emote {def.Id}: '{offreur.name}' (player {idOffreur}) pets '{cible.name}' (player {idCible}), at {Vector2.Distance(Centre(offreur), Centre(cible)):F1} units{(sens != 0f ? (sens > 0f ? ", sides fixed: target on the right" : ", sides fixed: target on the left") : "")}{EcartsCalin(offreur, cible, def)}");
             return true;
         }
 
@@ -232,6 +331,9 @@ namespace CUEmotes
             if (_paires.Count == 0 || b == null) return;
             foreach (Paire p in _paires)
             {
+                if (p.Def.EgaliserEpaules && (p.Offreur == b || p.Cible == b)) Accroupir(p, b);
+                // Câlin : celui qui propose ferme aussi les yeux (« yeuxFermes »).
+                if (p.Offreur == b && p.Def.YeuxFermes) { b.eyeCloseTime = Mathf.Max(b.eyeCloseTime, 0.25f); return; }
                 if (p.Cible != b) continue;
                 b.eyeCloseTime = Mathf.Max(b.eyeCloseTime, 0.25f);   // réglage du jeu : yeux fermés tant qu'il est positif
                 if (EmotePlayer.Relever(b) && !p.ReleveEcrit)
@@ -243,6 +345,29 @@ namespace CUEmotes
             }
         }
 
+        // « egaliserEpaules » (câlin, 22/11/2026) : le plus grand s'accroupit jusqu'à avoir les épaules au niveau de l'autre.
+        // Appelé AVANT HandleVisuals, qui passe crouchAmount à l'animateur ; HandlePhysics, juste avant, l'a ramené
+        // vers 0 ou 1 selon « crouching » : on le remplace à chaque image. Réglage par la mesure (épaules affichées à
+        // l'image précédente), donc sans connaître la taille des personnages ni l'effet exact de l'accroupi.
+        private static void Accroupir(Paire p, Body b)
+        {
+            bool estOffreur = p.Offreur == b;
+            Body autre = estOffreur ? p.Cible : p.Offreur;
+            if (autre == null || !b.standing || !b.grounded) return;
+            if (!EmotePlayer.MesurerBras(b, estOffreur ? p.Def : p.Def.Partenaire, out Vector3 moi, out _)) return;
+            if (!EmotePlayer.MesurerBras(autre, estOffreur ? p.Def.Partenaire : p.Def, out Vector3 lui, out _)) return;
+            float ecart = moi.y - lui.y;                     // > 0 : mes épaules sont plus hautes
+            float c = estOffreur ? p.AccroupiOffreur : p.AccroupiCible;
+            if (Mathf.Abs(ecart) > 0.04f) c = Mathf.Clamp01(c + Mathf.Clamp(ecart * 3f, -1.5f, 1.5f) * Time.deltaTime);
+            if (estOffreur) p.AccroupiOffreur = c; else p.AccroupiCible = c;
+            if (c > 0.001f) b.crouchAmount = Mathf.Max(b.crouchAmount, c);
+            if (c > 0.001f && Time.time - p.DernierJournalAccroupi > 1f)
+            {
+                p.DernierJournalAccroupi = Time.time;
+                Plugin.Logger.LogInfo($"Two-player emote {p.Def.Id}: '{b.name}' ({(estOffreur ? "offerer" : "target")}) crouches {c:F2} (shoulders {ecart:+0.00;-0.00} units from the partner's)");
+            }
+        }
+
         // Appelé à chaque image pour le joueur local.
         public static void Tick(Body local)
         {
@@ -250,24 +375,28 @@ namespace CUEmotes
             {
                 SuivreMarche();
                 SuivreAttente();
+                RetablirContactSiFini();
                 for (int i = _paires.Count - 1; i >= 0; i--)
                 {
                     Paire p = _paires[i];
                     // Le geste est fini (fin normale, arrêt reçu, interruption de l'offreur) : la paire n'existe plus.
-                    if (p.Offreur == null || p.Cible == null || EmotePlayer.Courante(p.Offreur) != p.Def)
+                    // Câlin : si l'un des deux gestes s'est arrêté (stop reçu, interruption), l'autre s'arrête aussi ici.
+                    bool partenaireFini = p.Def.Partenaire != null && p.Cible != null && EmotePlayer.Courante(p.Cible) != p.Def.Partenaire;
+                    if (p.Offreur == null || p.Cible == null || EmotePlayer.Courante(p.Offreur) != p.Def || partenaireFini)
                     {
+                        ArreterPaire(p, "pair ended");
                         _paires.RemoveAt(i);
                         Plugin.Logger.LogInfo($"Two-player emote {p.Def.Id}: pair ended (player {p.IdOffreur} with player {p.IdCible})");
                         continue;
                     }
                     // Le personnage du joueur local reste tourné vers son partenaire pendant tout le geste.
-                    if (p.OffreurLocal) Tourner(p.Offreur, p.Cible);
-                    else if (p.CibleLocale) Tourner(p.Cible, p.Offreur);
+                    if (p.OffreurLocal) Orienter(p.Offreur, p.Cible, p.Sens);
+                    else if (p.CibleLocale) Orienter(p.Cible, p.Offreur, -p.Sens);
                     // Sur la machine de l'hôte, les personnages des invités sont retournés ici aussi (voir Tourner).
                     if (EstHote())
                     {
-                        if (!p.OffreurLocal) Tourner(p.Offreur, p.Cible);
-                        if (!p.CibleLocale) Tourner(p.Cible, p.Offreur);
+                        if (!p.OffreurLocal) Orienter(p.Offreur, p.Cible, p.Sens);
+                        if (!p.CibleLocale) Orienter(p.Cible, p.Offreur, -p.Sens);
                     }
                     if (p.OffreurLocal)
                     {
@@ -276,11 +405,12 @@ namespace CUEmotes
                         else if (!p.Cible.conscious) fin = "the target lost consciousness";
                         else if (!p.Cible.standing) fin = "the target fell";
                         else if (EmotePlayer.MesurerBras(p.Offreur, p.Def, out Vector3 epaule, out float portee)
-                                 && Vector2.Distance(epaule, PointCaresse(p.Cible, p.Def, p.Offreur)) > portee + 1.5f)
-                            fin = $"the target moved away ({Vector2.Distance(epaule, PointCaresse(p.Cible, p.Def, p.Offreur)):F2} units for an arm length of {portee:F2})";
+                                 && Vector2.Distance(epaule, PointCaresse(p.Cible, p.Def, p.Offreur, p.Sens)) > portee + 1.5f)
+                            fin = $"the target moved away ({Vector2.Distance(epaule, PointCaresse(p.Cible, p.Def, p.Offreur, p.Sens)):F2} units for an arm length of {portee:F2})";
                         if (fin != null)
                         {
                             EmotePlayer.Arreter(p.Offreur, fin);   // envoie le « stop » habituel aux autres
+                            ArreterPaire(p, fin);                   // câlin : le geste du partenaire s'arrête aussi ici
                             _paires.RemoveAt(i);                    // les commandes sont rendues au joueur tout de suite
                         }
                     }
@@ -297,6 +427,9 @@ namespace CUEmotes
                             Plugin.Logger.LogInfo($"Two-player emote {p.Def.Id}: interrupted by the target (local player) — {fin}");
                             EmoteNet.EnvoyerAuxPairsDuo(CanalRompre, new JObject { ["id"] = p.IdCible, ["offreur"] = p.IdOffreur, ["raison"] = fin });
                             EmotePlayer.Arreter(p.Offreur, "pair interrupted: " + fin, notifier: false);
+                            // Câlin : notre propre geste s'arrête sans « stop » en plus (« rompre » suffit aux autres).
+                            if (p.Def.Partenaire != null && EmotePlayer.Courante(p.Cible) == p.Def.Partenaire)
+                                EmotePlayer.Arreter(p.Cible, "pair interrupted: " + fin, notifier: false);
                             _paires.RemoveAt(i);                    // les commandes sont rendues au joueur tout de suite
                         }
                     }
@@ -319,6 +452,25 @@ namespace CUEmotes
                 string raison = payload.Value<string>("raison") ?? "?";
                 Plugin.Logger.LogInfo($"Network: received {CanalRompre} from player {cible}, gesture of player {offreur} ({raison}), {EmoteNet.Ecoule(payload)}");
                 if (EmoteNet.SessionActive && cible == EmoteNet.IdLocal()) return;   // notre propre message
+                // Tope-là : nous (l'accepteur) venions nous placer devant cet offreur, qui a renoncé.
+                if (_marche != null && _marche.MarcheurAccepteur && _marche.Accepteur == cible)
+                {
+                    Marche m = _marche;
+                    _marche = null;
+                    if (m.Offreur != null) m.Offreur.moveDir = Vector2.zero;
+                    Plugin.Logger.LogInfo($"Two-player emote {m.Def.Id} #{m.Numero}: positioning stopped, player {cible} no longer waits — {raison}");
+                    if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_cancelled"));
+                    return;
+                }
+                // Tope-là : nous (l'offreur) attendions cet accepteur, qui a renoncé : on baisse le bras.
+                if (_attente != null && _attente.CoteOffreur && _attente.IdAutre == cible && offreur == EmoteNet.IdLocal())
+                {
+                    Attente a = _attente;
+                    _attente = null;
+                    FinVenue(a, "player " + cible + " gave up: " + raison, prevenir: false);
+                    if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_cancelled"));
+                    return;
+                }
                 // L'offreur (nous) était en train de se placer : il s'arrête aussitôt.
                 if (_marche != null && _marche.Accepteur == cible && offreur == EmoteNet.IdLocal())
                 {
@@ -331,9 +483,12 @@ namespace CUEmotes
                 }
                 foreach (Paire p in _paires)
                 {
-                    if (p.IdOffreur != offreur || p.IdCible != cible) continue;
+                    // (tope-là : l'offreur qui renonce envoie « offreur » = lui-même ; si le geste était déjà parti ici, il s'arrête aussi)
+                    if (p.IdOffreur != offreur || (p.IdCible != cible && p.IdOffreur != cible)) continue;
                     // Chez l'offreur lui-même, pas de « stop » supplémentaire : tout le monde a reçu ce message.
                     EmotePlayer.Arreter(p.Offreur, "pair interrupted: " + raison, notifier: false);
+                    if (p.Def.Partenaire != null && EmotePlayer.Courante(p.Cible) == p.Def.Partenaire)
+                        EmotePlayer.Arreter(p.Cible, "pair interrupted: " + raison, notifier: false);
                     if (p.OffreurLocal && PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_interrupted", Textes.Autre(raison)));
                     return;
                 }
@@ -414,6 +569,20 @@ namespace CUEmotes
         private static void SuivreAttente()
         {
             if (_attente == null) return;
+            if (_attente.CoteOffreur)
+            {
+                Attente a = _attente;
+                Body moi = PlayerCamera.main != null ? PlayerCamera.main.body : null;
+                string fin = null;
+                if (Time.time > a.Fin) fin = "the other player did not arrive";
+                else if (RaisonQuitter() != null) fin = "cancelled (" + RaisonQuitter() + ")";
+                else if (moi == null || a.Def == null || a.Def.Attente == null || EmotePlayer.Courante(moi) != a.Def.Attente) fin = "offer pose interrupted";
+                if (fin == null) { Tourner(moi, a.Offreur); return; }
+                _attente = null;
+                FinVenue(a, fin, prevenir: true);
+                if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_cancelled"));
+                return;
+            }
             if (Time.time > _attente.Fin) { _attente = null; return; }
             string raison = RaisonQuitter();
             if (raison == null)
@@ -472,20 +641,73 @@ namespace CUEmotes
         // (« caresse.hauteur » : 0 = bas de l'image de la tête, 1 = tout en haut ; 0,7 par défaut, sous les oreilles).
         // `offreur` (facultatif) : celui qui caresse ; la main se pose alors sur le côté de la tête tourné vers lui
         // (« caresse.cote » : 0 = bord de la tête de son côté, 0,5 = milieu ; 0,25 par défaut).
-        internal static Vector3 PointCaresse(Body cible, EmoteDefinition def, Body offreur = null)
+        internal static Vector3 PointCaresse(Body cible, EmoteDefinition def, Body offreur = null, float sens = 0f)
         {
-            float hauteur = 0.65f, cote = 0.25f;
+            EmoteDefinition.Chaine c = PremiereVisee(def);
+            if (c != null && c.Vise == "rencontre" && offreur != null) return PointRencontre(offreur, cible, def, def.Partenaire, c, sens);
+            return PointVise(cible, c, offreur, sens);
+        }
+
+        // Tope-là (1.2, vise « rencontre ») : point COMMUN aux deux personnages, calculé à chaque image sur chaque machine
+        // d'après les personnages affichés ; les deux mains y vont, donc elles se rencontrent quelles que soient les tailles.
+        //  - largeur : milieu des deux épaules, moins `sens` × « cote » (demi-écart entre les paumes, en unités) : chaque
+        //    main s'arrête de son côté ;
+        //  - hauteur : haut de la tête la plus basse + « hauteur » (en unités), plafonné pour CHACUN des deux bras à ce
+        //    qu'il atteint à 92 % de sa longueur à cette distance.
+        // `moi` = celui qui vise, `sens` = +1 si l'autre est à sa droite. Sans mesure d'épaule : milieu des têtes.
+        internal static Vector3 PointRencontre(Body moi, Body autre, EmoteDefinition defMoi, EmoteDefinition defAutre, EmoteDefinition.Chaine chaine, float sens)
+        {
+            float marge = chaine != null && chaine.Caresse != null ? chaine.Caresse.Hauteur : 0.1f;
+            float paume = chaine != null && chaine.Caresse != null ? Mathf.Max(0f, chaine.Caresse.Cote) : 0.12f;
+            Vector3 teteMoi = HautDeLaTete(moi), teteAutre = HautDeLaTete(autre);
+            float y = Mathf.Min(teteMoi.y, teteAutre.y) + marge;
+            bool okMoi = EmotePlayer.MesurerBras(moi, defMoi, out Vector3 eMoi, out float rMoi);
+            bool okAutre = EmotePlayer.MesurerBras(autre, defAutre, out Vector3 eAutre, out float rAutre);
+            if (!okMoi || !okAutre) return new Vector3((teteMoi.x + teteAutre.x) * 0.5f - sens * paume, y, 0f);
+            float x = (eMoi.x + eAutre.x) * 0.5f;
+            y = Mathf.Min(y, Plafond(eMoi, rMoi, x), Plafond(eAutre, rAutre, x));
+            return new Vector3(x - sens * paume, y, 0f);
+        }
+
+        // Hauteur la plus haute qu'un bras (épaule `e`, longueur `r`) atteint à 92 % de sa longueur, à l'abscisse `x`.
+        private static float Plafond(Vector3 e, float r, float x)
+        {
+            float rayon = r * 0.92f, dx = Mathf.Abs(x - e.x);
+            return dx < rayon ? e.y + Mathf.Sqrt(rayon * rayon - dx * dx) : e.y;
+        }
+
+        // Point visé par la chaîne `c` de celui qui vise (`moi`) : rencontre (tope-là) ou point sur l'autre.
+        private static Vector3 PointPour(Body moi, Body autre, EmoteDefinition defMoi, EmoteDefinition defAutre, EmoteDefinition.Chaine c, float sens)
+        {
+            return c != null && c.Vise == "rencontre" ? PointRencontre(moi, autre, defMoi, defAutre, c, sens) : PointVise(autre, c, moi, sens);
+        }
+
+        // Première chaîne visée d'une emote (celle qui sert à mesurer le bras et la distance).
+        private static EmoteDefinition.Chaine PremiereVisee(EmoteDefinition def)
+        {
             if (def != null && def.Chaines != null)
                 foreach (EmoteDefinition.Chaine c in def.Chaines)
-                    if (c.Vise != null && c.Caresse != null) { hauteur = Mathf.Clamp01(c.Caresse.Hauteur); cote = Mathf.Clamp(c.Caresse.Cote, 0f, 0.5f); break; }
-            Limb tete = cible.limbs != null && cible.limbs.Length > 0 ? cible.limbs[0] : null;
+                    if (c.Vise != null && c.Caresse != null) return c;
+            return null;
+        }
+
+        // Point visé par une chaîne sur le partenaire. « tete » : sur l'image de la tête (membre 0), « cote » de 0 à 0,5.
+        // « dos » (câlin, 1.2) : sur l'image du haut du torse (membre 1), « cote » de 0 à 1 (1 = bord éloigné = le dos).
+        // `sens` (câlin) : côté figé au départ, +1 si celui qui vise est à gauche de la cible ; 0 = déduit des têtes.
+        internal static Vector3 PointVise(Body cible, EmoteDefinition.Chaine chaine, Body offreur = null, float sens = 0f)
+        {
+            float hauteur = 0.65f, cote = 0.25f;
+            bool dos = chaine != null && chaine.Vise == "dos";
+            if (chaine != null && chaine.Caresse != null) { hauteur = Mathf.Clamp01(chaine.Caresse.Hauteur); cote = Mathf.Clamp(chaine.Caresse.Cote, 0f, dos ? 1f : 0.5f); }
+            int indice = dos ? 1 : 0;
+            Limb tete = cible.limbs != null && cible.limbs.Length > indice ? cible.limbs[indice] : null;
             SpriteRenderer sr = tete != null ? tete.GetComponent<SpriteRenderer>() : null;
             if (sr == null) return cible.transform.position + Vector3.up * 1.5f;
             float x = sr.bounds.center.x;
             if (offreur != null)
             {
                 // De quel côté est celui qui caresse ? (d'après les têtes affichées)
-                float vers = Mathf.Sign(x - HautDeLaTete(offreur).x);
+                float vers = sens != 0f ? sens : Mathf.Sign(x - HautDeLaTete(offreur).x);
                 if (vers != 0f) x -= vers * sr.bounds.extents.x * (1f - 2f * cote);
             }
             return new Vector3(x, Mathf.Lerp(sr.bounds.min.y, sr.bounds.max.y, hauteur), 0f);
@@ -500,6 +722,48 @@ namespace CUEmotes
         //  - l'hôte retourne en plus, chez lui, les personnages des invités engagés dans une emote à deux — et comme
         //    c'est lui qui diffuse le sens, les autres invités le voient aussi ;
         //  - un invité ne retourne jamais le personnage d'un autre : l'hôte le remettrait dans l'autre sens aussitôt.
+        // Câlin (22/11/2026) : les têtes se rejoignent et, buste penché, se croisent ; Tourner, qui compare les têtes,
+        // retournait alors un personnage dos à l'autre. `sens` ≠ 0 : côté figé au départ (+1 = regarder à droite).
+        private static void Orienter(Body moi, Body vers, float sens)
+        {
+            if (sens == 0f) { Tourner(moi, vers); return; }
+            if (moi == null || !moi.standing) return;
+            if ((sens > 0f) != moi.isRight) moi.SwitchDir();
+        }
+
+        // Côté de `vers` vu de `de` (+1 = à droite), pour figer les côtés d'un câlin. Mesuré sur le haut du torse,
+        // qui suit le corps (la tête mesurée d'un mannequin peut être à ~1 unité du corps, test du 22/11/2026).
+        private static float SensEntre(Body de, Body vers)
+        {
+            float d = TorseX(vers) - TorseX(de);
+            if (Mathf.Abs(d) < 0.3f) d = Centre(vers).x - Centre(de).x;
+            if (Mathf.Abs(d) < 0.05f) return de.isRight ? 1f : -1f;
+            return Mathf.Sign(d);
+        }
+
+        // Journal (câlin) : écarts horizontaux entre les pivots des torses et entre les épaules, pour comparer gauche et droite.
+        private static string EcartsCalin(Body offreur, Body cible, EmoteDefinition def)
+        {
+            if (def.Partenaire == null || offreur == null || cible == null) return "";
+            float pivots = Mathf.Abs(PivotTorseX(cible) - PivotTorseX(offreur));
+            string epaules = EmotePlayer.MesurerBras(offreur, def, out Vector3 a, out _) && EmotePlayer.MesurerBras(cible, def.Partenaire, out Vector3 b, out _)
+                ? Mathf.Abs(b.x - a.x).ToString("F2") : "?";
+            return $"; torso pivots {pivots:F2} apart, shoulders {epaules} apart (offerer facing {(offreur.isRight ? "right" : "left")})";
+        }
+
+        // Pivot du torse (membre n°1) : le point autour duquel le jeu penche torse et bras vers la souris.
+        internal static float PivotTorseX(Body b)
+        {
+            return b.limbs != null && b.limbs.Length > 1 && b.limbs[1] != null ? b.limbs[1].transform.position.x : b.transform.position.x;
+        }
+
+        private static float TorseX(Body b)
+        {
+            Limb torse = b.limbs != null && b.limbs.Length > 1 ? b.limbs[1] : null;
+            SpriteRenderer sr = torse != null ? torse.GetComponent<SpriteRenderer>() : null;
+            return sr != null ? sr.bounds.center.x : b.transform.position.x;
+        }
+
         private static void Tourner(Body moi, Body vers)
         {
             if (moi == null || vers == null || !moi.standing) return;
@@ -530,10 +794,74 @@ namespace CUEmotes
         // Écart voulu entre les têtes au début du geste (JSON « caresse.ecart »).
         private static float EcartVoulu(EmoteDefinition def)
         {
-            if (def != null && def.Chaines != null)
-                foreach (EmoteDefinition.Chaine c in def.Chaines)
-                    if (c.Vise != null && c.Caresse != null) return Mathf.Clamp(c.Caresse.Ecart, 1f, 6f);
-            return 4.5f;
+            EmoteDefinition.Chaine c = PremiereVisee(def);
+            return c != null ? Mathf.Clamp(c.Caresse.Ecart, 0.3f, 6f) : 4.5f;
+        }
+
+        // Différence de hauteur maximale entre les deux personnages (JSON « caresse.hauteurMax », 2 par défaut).
+        private static float HauteurMaxDe(EmoteDefinition def)
+        {
+            EmoteDefinition.Chaine c = PremiereVisee(def);
+            return c != null ? Mathf.Clamp(c.Caresse.HauteurMax, 0.2f, HauteurMax) : HauteurMax;
+        }
+
+        // Test mannequin seulement (22/11/2026) : Casualties Together supprime les collisions entre joueurs, pas avec un
+        // personnage non-joueur. Le mannequin bloquait donc l'offreur à ~1,5 unité et se faisait pousser (câlin, écart 1).
+        // On coupe le contact entre les deux personnages de la marche à la fin du geste, comme en coop, puis on le rend.
+        private static readonly List<KeyValuePair<Collider2D, Collider2D>> _contactsCoupes = new List<KeyValuePair<Collider2D, Collider2D>>();
+        private static Body _contactA, _contactB;
+
+        private static void CouperContact(Body a, Body b)
+        {
+            RetablirContact();
+            if (a == null || b == null) return;
+            foreach (Collider2D ca in a.GetComponentsInChildren<Collider2D>(true))
+                foreach (Collider2D cb in b.GetComponentsInChildren<Collider2D>(true))
+                {
+                    if (ca == null || cb == null || Physics2D.GetIgnoreCollision(ca, cb)) continue;   // déjà ignoré : on n'y touchera pas au retour
+                    Physics2D.IgnoreCollision(ca, cb, true);
+                    _contactsCoupes.Add(new KeyValuePair<Collider2D, Collider2D>(ca, cb));
+                }
+            _contactA = a; _contactB = b;
+            Plugin.Logger.LogInfo($"Mannequin: contact between the two characters disabled ({_contactsCoupes.Count} collider pair(s))");
+        }
+
+        private static void RetablirContact()
+        {
+            if (_contactsCoupes.Count == 0) return;
+            int n = 0;
+            foreach (var kv in _contactsCoupes)
+                if (kv.Key != null && kv.Value != null) { Physics2D.IgnoreCollision(kv.Key, kv.Value, false); n++; }
+            _contactsCoupes.Clear();
+            _contactA = _contactB = null;
+            Plugin.Logger.LogInfo($"Mannequin: contact between the two characters restored ({n} collider pair(s))");
+        }
+
+        // Rétablit le contact quand plus rien n'engage les deux personnages (marche abandonnée ou geste fini).
+        private static void RetablirContactSiFini()
+        {
+            if (_contactsCoupes.Count == 0) return;
+            if (_contactA != null && _contactB != null && (EnPaire(_contactA) || EnPaire(_contactB))) return;
+            RetablirContact();
+        }
+
+        // Ce personnage est-il déjà engagé dans une emote à deux (placement, attente ou geste) ?
+        public static bool EnPaire(Body b)
+        {
+            if (b == null) return false;
+            if (_marche != null && (_marche.Offreur == b || _marche.Cible == b)) return true;
+            if (_attente != null && PlayerCamera.main != null && PlayerCamera.main.body == b) return true;
+            foreach (Paire p in _paires) if (p.Offreur == b || p.Cible == b) return true;
+            return false;
+        }
+
+        // Arrête les deux gestes d'une paire sur cette machine. Si l'un des deux est le joueur local, son « stop »
+        // habituel part aux autres (EmotePlayer ne prévient le réseau que pour le joueur local) : ainsi un arrêt
+        // décidé ici (ex. le partenaire distant semble avoir bougé) n'est jamais vu d'un seul côté.
+        private static void ArreterPaire(Paire p, string raison)
+        {
+            if (EmotePlayer.Courante(p.Offreur) == p.Def) EmotePlayer.Arreter(p.Offreur, raison);
+            if (p.Def.Partenaire != null && EmotePlayer.Courante(p.Cible) == p.Def.Partenaire) EmotePlayer.Arreter(p.Cible, raison);
         }
 
         // Cette machine est-elle l'hôte de la session coop ? (false hors session ou en cas de doute)

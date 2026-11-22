@@ -1,0 +1,94 @@
+{
+  "id": "calin",
+  "nom": { "EN": "Hug", "fr-FR": "Câlin", "zh-CN": "拥抱" },
+  "type": "a_deux",
+  "ordre": 2010,
+  "boucle": true,
+  "debutBoucle": 0.5,
+  "duree": 2.0,
+  "phrases": {
+    "EN": ["I needed that.", "Mmh.", "We'll make it.", ""],
+    "fr-FR": ["J'en avais besoin.", "Mmh.", "On va s'en sortir.", ""],
+    "zh-CN": ["我正需要这个。", "嗯。", "我们会撑过去的。", ""]
+  },
+  "yeuxFermes": true,
+  "ordreCorps": 25,
+  "egaliserEpaules": true,
+  "chaines": [
+    {
+      "segments": ["UpTorso", "Head"],
+      "absolu": true,
+      "angles": [
+        { "cles": [[0, 0], [0.5, -15], [2.0, -15]] },
+        { "cles": [[0, 0], [0.5, -10], [2.0, -10]] }
+      ]
+    },
+    {
+      "segments": ["UpArmF", "DownArmF", "HandF"],
+      "indispensable": true,
+      "complet": true,
+      "mainLibre": true,
+      "vise": "dos",
+      "caresse": { "amplitude": 12, "passages": 2, "hauteur": 0.3, "ecart": 1.3, "cote": 1.0, "hauteurMax": 1.0 },
+      "repli": { "segments": ["UpArmB", "DownArmB", "HandB"], "ordres": [null, 130, 140], "mainLibre": true },
+      "angles": [
+        { "cles": [[0, 0], [0.5, 60], [2.0, 60]] },
+        { "cles": [[0, 0], [0.5, 40], [2.0, 40]] },
+        { "cles": [[0, 0], [2.0, 0]] }
+      ]
+    },
+    {
+      "segments": ["UpArmB", "DownArmB", "HandB"],
+      "complet": true,
+      "mainLibre": true,
+      "vise": "dos",
+      "caresse": { "amplitude": 10, "passages": 2, "hauteur": 0.1, "ecart": 1.0, "cote": 0.9, "hauteurMax": 1.0 },
+      "angles": [
+        { "cles": [[0, 0], [0.5, 60], [2.0, 60]] },
+        { "cles": [[0, 0], [0.5, 40], [2.0, 40]] },
+        { "cles": [[0, 0], [2.0, 0]] }
+      ]
+    }
+  ],
+  "partenaire": {
+    "boucle": true,
+    "debutBoucle": 0.5,
+    "duree": 2.0,
+    "chaines": [
+      {
+        "segments": ["UpTorso", "Head"],
+        "absolu": true,
+        "angles": [
+          { "cles": [[0, 0], [0.5, -15], [2.0, -15]] },
+          { "cles": [[0, 0], [0.5, -10], [2.0, -10]] }
+        ]
+      },
+      {
+        "segments": ["UpArmF", "DownArmF", "HandF"],
+        "indispensable": true,
+        "complet": true,
+        "mainLibre": true,
+        "vise": "dos",
+        "caresse": { "amplitude": 12, "passages": 2, "hauteur": 0.3, "ecart": 1.3, "cote": 1.0, "hauteurMax": 1.0 },
+        "repli": { "segments": ["UpArmB", "DownArmB", "HandB"], "ordres": [null, 130, 140], "mainLibre": true },
+        "angles": [
+          { "cles": [[0, 0], [0.5, 60], [2.0, 60]] },
+          { "cles": [[0, 0], [0.5, 40], [2.0, 40]] },
+          { "cles": [[0, 0], [2.0, 0]] }
+        ]
+      },
+      {
+        "segments": ["UpArmB", "DownArmB", "HandB"],
+        "complet": true,
+        "mainLibre": true,
+        "vise": "dos",
+        "caresse": { "amplitude": 10, "passages": 2, "hauteur": 0.1, "ecart": 1.0, "cote": 0.9, "hauteurMax": 1.0 },
+        "angles": [
+          { "cles": [[0, 0], [0.5, 60], [2.0, 60]] },
+          { "cles": [[0, 0], [0.5, 40], [2.0, 40]] },
+          { "cles": [[0, 0], [2.0, 0]] }
+        ]
+      }
+    ]
+  }
+}
