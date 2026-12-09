@@ -11,12 +11,12 @@ Des emotes pour **Casualties: Unknown**, visibles par les autres joueurs en coop
 - Casualties: Unknown (jeu complet ou démo), sous Windows.
 - BepInEx 5.4.23.5 (Windows x64) :  
   https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.5/BepInEx_win_x64_5.4.23.5.zip
-- CUCoreLib 1.1 :  
-  https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.1/CUCoreLib.dll
+- CUCoreLib 1.1 ou 1.2 (Together 5.5.7 demande la 1.2) :  
+  https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.2/CUCoreLib.dll
 - Pour la coop seulement, Casualties Together (la même version pour tous les
   joueurs) :
   - démo, Together 5.4.1 LTS : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip
-  - jeu complet, Together 5.5.0 : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip
+  - jeu complet, Together 5.5.7 : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.7/MPMod_5.5.7_fullgame1.0.2_bepinex5.4.23.5.zip
 - En coop, tous les joueurs doivent avoir la même version de CU Emotes.
 
 Aide pas à pas pour ces téléchargements (Assets, pièges, Nexus Mods) : annexe
@@ -76,19 +76,21 @@ Casualties Unknown\                          (dossier du jeu)
     │       BepInEx.Preloader.xml, MonoMod.RuntimeDetour.xml,
     │       MonoMod.Utils.xml
     ├── patchers\
-    │   └── CT_AutoUpdateApplier.dll         (Together)
+    │   └── CT_AutoUpdateApplier.dll         (Together 5.4.1, démo seulement)
     └── plugins\
         ├── CUCoreLib.dll                    (CUCoreLib)
         ├── Together\                        (Together, tout le dossier)
         │   ├── CasualtiesMP.dll
+        │   ├── Dedicated\                   (Together 5.5.7, jeu complet seulement)
         │   ├── K4os.Compression.LZ4.dll
         │   ├── LiteEntitySystem.dll
         │   ├── LiteNetLib.dll
-        │   ├── Multiupdater.dll
+        │   ├── Multiupdater.dll             (Together 5.4.1, démo seulement)
         │   ├── opus.dll
         │   ├── OpusSharp.Core.dll
         │   ├── RefMagic.dll
         │   ├── System.Runtime.CompilerServices.Unsafe.dll
+        │   ├── TogetherSteamIo.dll          (Together 5.5.7, jeu complet seulement)
         │   ├── com.rlabrecque.steamworks.net.dll  (Together 5.4.1, démo seulement)
         │   └── steam_api64.dll              (Together 5.4.1, démo seulement)
         └── CUEmotes\                        (CU Emotes, tout le dossier)
@@ -101,6 +103,7 @@ Casualties Unknown\                          (dossier du jeu)
             │   ├── caresser.json
             │   ├── danse.json
             │   ├── ebrouer.json
+            │   ├── groove.json
             │   ├── haussement.json
             │   ├── pouce.json
             │   ├── saluer.json
@@ -117,10 +120,10 @@ principal.
 
 ## Utilisation
 
-- **Roue d'emotes** : maintiens **Y**, vise une emote, relâche **Y**. **Échap**, ou relâcher au centre, annule. Au-delà de 10 emotes, la molette change de page.
-- **10 emotes** : Saluer de la main, Pouce levé, Haussement d'épaules, Applaudir, Petite danse, S'asseoir, Se secouer, et trois emotes à deux : Caresser la tête, Câlin, Tope-là.
-- **Emotes en boucle** (Applaudir, Petite danse) : elles durent jusqu'à ce que tu bouges ou que tu les re-choisisses dans la roue.
-- **S'asseoir** : tu restes assis jusqu'à ce que tu bouges ; une fois assis, ton endurance remonte deux fois plus vite (réglage `SitRest`, activé par défaut). **Se secouer** : chasse l'eau ; trempé, ça te sèche un peu et coûte de l'endurance ; un message te prévient quand tu es déjà presque sec.
+- **Roue d'emotes** : maintiens **Y**, vise une emote, relâche **Y**. **Échap**, ou relâcher au centre, annule. Au-delà de 12 emotes, la molette change de page.
+- **11 emotes** : Saluer de la main, Pouce levé, Haussement d'épaules, Applaudir, Petite danse, Groove, S'asseoir, Se secouer, et trois emotes à deux : Caresser la tête, Câlin, Tope-là.
+- **Emotes en boucle** (Applaudir, Petite danse, Groove) : elles durent jusqu'à ce que tu bouges ou que tu les re-choisisses dans la roue.
+- **S'asseoir** : tu restes assis jusqu'à ce que tu bouges ; une fois assis, ton endurance remonte deux fois plus vite (réglage `SitRest`, activé par défaut). **Se secouer** : chasse l'eau ; trempé, ça te sèche un peu et coûte de l'endurance ; un message te prévient quand tu es déjà presque sec. Pour un personnage sans fourrure (Dune), **Se secouer** est grisé dans la roue.
 - **Emotes à deux** (Caresser la tête, Câlin, Tope-là). En choisir une fait une offre : une icône apparaît au-dessus de ta tête pendant 8 secondes, pour les joueurs autour de toi, et un message te rappelle qu'il faut attendre. Un autre joueur accepte d'un **clic droit sur l'icône**, ou avec la touche **U**.
   - **Caresser la tête** : tu viens te placer devant lui et tu lui caresses la tête ; il ferme les yeux.
   - **Câlin** : tu viens te placer contre lui et vous vous prenez dans les bras ; le plus grand des deux se baisse un peu. Le câlin dure jusqu'à ce que l'un de vous bouge.
@@ -130,6 +133,7 @@ principal.
 - **Phrases** : pendant Saluer, Câlin, Tope-là, et quand on te caresse la tête, ton personnage dit parfois une petite phrase au hasard (« Salut ! », « Merci. »…), ou rien. Chaque joueur fait son propre tirage : la phrase peut être différente d'un écran à l'autre.
 - **Coop** : chaque emote est vue par les autres joueurs qui ont le mod.
 - **Langues** : anglais, français et chinois simplifié, selon la langue du jeu (anglais par défaut).
+- **Avis de nouvelle version** : quand une version plus récente de CU Emotes est sortie sur Nexus Mods, un court message s'affiche en bas à gauche du menu principal pendant 15 secondes, une fois par session, jamais en partie. La vérification passe par la liste publique des versions de CUCoreLib ; hors ligne, rien ne s'affiche.
 
 ## Problèmes courants
 
@@ -140,7 +144,7 @@ principal.
   - sinon : vérifie que le dossier `CUEmotes` est directement dans
     `BepInEx\plugins\` (pas `BepInEx\plugins\CUEmotes\CUEmotes\`) et que
     `CUCoreLib.dll` est dans `BepInEx\plugins\`. `BepInEx\LogOutput.log` doit
-    contenir `Loading [CU Emotes 1.2.0]`.
+    contenir `Loading [CU Emotes 1.3.0]`.
 - **Pas de bouton MP** dans le menu principal :
   - vérifie que `BepInEx\plugins\Together\` existe et que le jeu a été lancé
     par Steam ;
@@ -151,7 +155,7 @@ principal.
 - **« CU Emotes: different versions »** au début d'une partie : un joueur a
   une autre version de CU Emotes. Tout le monde installe le même fichier .zip
   de CU Emotes ; chaque `BepInEx\LogOutput.log` doit montrer
-  `Loading [CU Emotes 1.2.0]`.
+  `Loading [CU Emotes 1.3.0]`.
 
 ## Limites connues
 
@@ -171,14 +175,14 @@ Pas nécessaire pour jouer. Modifie `BepInEx\config\heuryus.cuemotes.cfg` avec l
 | Section | Clé | Par défaut | Rôle |
 |---|---|---|---|
 | `[Wheel]` | `Key` | `Y` | Touche à maintenir pour ouvrir la roue (`None` = pas de roue) |
-| `[Wheel]` | `SlicesPerPage` | `10` | Nombre maximum d'emotes par page de la roue (4 à 12) |
+| `[Wheel]` | `SlicesPerPage` | `12` | Nombre maximum d'emotes par page de la roue (4 à 12). Mise à jour depuis la 1.2 ou avant : ton fichier indique encore 10, car BepInEx garde les valeurs déjà écrites ; mets 12 (jeu fermé) pour voir les 11 emotes sur une seule page |
 | `[Duo]` | `AcceptKey` | `U` | Touche de secours pour accepter une offre d'emote à deux |
 | `[Keys]` | `DirectKeys` | `true` | Autorise les touches directes des emotes |
 | `[Gameplay]` | `SitRest` | `true` | Une fois assis, l'endurance remonte deux fois plus vite (en coop, le réglage de l'hôte vaut pour tous). Activé par défaut : le mettre à `false` pour le couper |
 | `[Gameplay]` | `NoAutoSit` | `false` | Ton personnage ne s'assoit plus tout seul après 12 s sans bouger (l'emote S'asseoir marche toujours) |
 | `[Keys]` | une clé par emote | `None` | Touche directe facultative, par exemple `saluer = J` |
 
-Noms des emotes dans la section `[Keys]` : `saluer` (Saluer de la main), `pouce` (Pouce levé), `haussement` (Haussement d'épaules), `applaudir` (Applaudir), `danse` (Petite danse), `caresser` (Caresser la tête), `calin` (Câlin), `tope` (Tope-là), `asseoir` (S'asseoir), `ebrouer` (Se secouer).
+Noms des emotes dans la section `[Keys]` : `saluer` (Saluer de la main), `pouce` (Pouce levé), `haussement` (Haussement d'épaules), `applaudir` (Applaudir), `danse` (Petite danse), `caresser` (Caresser la tête), `calin` (Câlin), `tope` (Tope-là), `asseoir` (S'asseoir), `ebrouer` (Se secouer), `groove` (Groove).
 
 Les sections `[Debug]` et `[Network]` servent au développement : laisse-les telles quelles.
 
@@ -246,22 +250,24 @@ Pièges :
 - BepInEx 6 (6.0.0-pre, versions « Bleeding Edge ») ne marche pas avec ces
   mods.
 
-### CUCoreLib 1.1
+### CUCoreLib 1.1 ou 1.2
 
 1. Ouvre la page officielle des versions de CUCoreLib :  
    https://github.com/jimmyking9999999/CUCoreLib/releases
-2. Trouve la version « v1.1 » :  
+2. Trouve la version « v1.2 » (nécessaire avec Together 5.5.7, jeu complet) :  
+   https://github.com/jimmyking9999999/CUCoreLib/releases/tag/v1.2  
+   Sur la démo, CU Emotes a été testé avec la « v1.1 » :  
    https://github.com/jimmyking9999999/CUCoreLib/releases/tag/v1.1
 3. Dans sa section « Assets », clique sur `CUCoreLib.dll` (CUCoreLib.xml
    n'est pas nécessaire).  
-   Lien direct : https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.1/CUCoreLib.dll
+   Lien direct (1.2) : https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.2/CUCoreLib.dll  
+   Lien direct (1.1) : https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.1/CUCoreLib.dll
 
 Pièges :
 
-- « Nightly Build » (v1.1-alpha-nightly), en haut de la liste, est une
+- « Nightly Build » (v1.2-alpha-nightly), en haut de la liste, est une
   version de test : ne la prends pas.
-- Ne prends pas non plus la v1.0.7.2 « Demo LTS » : CU Emotes a été testé avec
-  la 1.1, sur la démo aussi.
+- Ne prends pas non plus la v1.0.7.2 « Demo LTS ».
 
 Aussi sur Nexus Mods (compte gratuit) : https://www.nexusmods.com/scavprototype/mods/341
 
@@ -270,18 +276,23 @@ Aussi sur Nexus Mods (compte gratuit) : https://www.nexusmods.com/scavprototype/
 1. Ouvre la page officielle des versions de Casualties Together (sans
    compte) :  
    https://github.com/creaturefeaturelarry/casualties-together/releases
-2. Trouve la version « Multiplayer mod 5.5.0 » : elle contient les fichiers
-   des deux jeux.  
-   https://github.com/creaturefeaturelarry/casualties-together/releases/tag/v5.5.0
+2. Trouve la version de ton jeu :
+   - démo : « Multiplayer mod 5.5.0 », qui contient le fichier de la démo (Together 5.4.1 LTS) :  
+     https://github.com/creaturefeaturelarry/casualties-together/releases/tag/v5.5.0
+   - jeu complet : « Multiplayer mod 5.5.7 » :  
+     https://github.com/creaturefeaturelarry/casualties-together/releases/tag/v5.5.7
 3. Dans sa section « Assets », clique sur le fichier de ton jeu :
    - démo (Together 5.4.1 LTS) : `MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip`  
      Lien direct : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip  
-   - jeu complet (Together 5.5.0) : `MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip`  
-     Lien direct : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip
+   - jeu complet (Together 5.5.7) : `MPMod_5.5.7_fullgame1.0.2_bepinex5.4.23.5.zip`  
+     Lien direct : https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.7/MPMod_5.5.7_fullgame1.0.2_bepinex5.4.23.5.zip
 4. Ouvre le fichier .zip téléchargé et suis son INSTALLATION.txt.
 
 Pièges :
 
+- Le haut de la page montre une version plus récente (5.5.8 ou plus) : CU
+  Emotes a été testé avec la 5.5.7, et tous les joueurs doivent avoir la
+  même version.
 - Il n'y a pas de version « 5.4.1 » à part : le fichier de la démo est dans
   la version 5.5.0.
 - Ne prends pas les fichiers 5.4.0 (version plus ancienne), ni les vieux

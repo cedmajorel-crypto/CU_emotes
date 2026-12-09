@@ -13,11 +13,11 @@
 - Casualties: Unknown（正式版或试玩版），Windows 系统。
 - BepInEx 5.4.23.5（Windows x64）：  
   https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.5/BepInEx_win_x64_5.4.23.5.zip
-- CUCoreLib 1.1：  
-  https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.1/CUCoreLib.dll
+- CUCoreLib 1.1 或 1.2（Together 5.5.7 需要 1.2）：  
+  https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.2/CUCoreLib.dll
 - 仅联机需要：Casualties Together（所有玩家版本必须相同）：
   - 试玩版，Together 5.4.1 LTS：https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip
-  - 正式版，Together 5.5.0：https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip
+  - 正式版，Together 5.5.7：https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.7/MPMod_5.5.7_fullgame1.0.2_bepinex5.4.23.5.zip
 - 联机时，所有玩家必须使用相同版本的 CU Emotes。
 
 这些下载的分步帮助（Assets、注意事项、Nexus Mods）：见本文件末尾的附录。
@@ -72,19 +72,21 @@ Casualties Unknown\                          (游戏文件夹)
     │       BepInEx.Preloader.xml, MonoMod.RuntimeDetour.xml,
     │       MonoMod.Utils.xml
     ├── patchers\
-    │   └── CT_AutoUpdateApplier.dll         (Together)
+    │   └── CT_AutoUpdateApplier.dll         (Together 5.4.1，仅试玩版)
     └── plugins\
         ├── CUCoreLib.dll                    (CUCoreLib)
         ├── Together\                        (Together, 整个文件夹)
         │   ├── CasualtiesMP.dll
+        │   ├── Dedicated\                   (Together 5.5.7，仅正式版)
         │   ├── K4os.Compression.LZ4.dll
         │   ├── LiteEntitySystem.dll
         │   ├── LiteNetLib.dll
-        │   ├── Multiupdater.dll
+        │   ├── Multiupdater.dll             (Together 5.4.1，仅试玩版)
         │   ├── opus.dll
         │   ├── OpusSharp.Core.dll
         │   ├── RefMagic.dll
         │   ├── System.Runtime.CompilerServices.Unsafe.dll
+        │   ├── TogetherSteamIo.dll          (Together 5.5.7，仅正式版)
         │   ├── com.rlabrecque.steamworks.net.dll  (Together 5.4.1，仅试玩版)
         │   └── steam_api64.dll              (Together 5.4.1，仅试玩版)
         └── CUEmotes\                        (CU Emotes, 整个文件夹)
@@ -97,6 +99,7 @@ Casualties Unknown\                          (游戏文件夹)
             │   ├── caresser.json
             │   ├── danse.json
             │   ├── ebrouer.json
+            │   ├── groove.json
             │   ├── haussement.json
             │   ├── pouce.json
             │   ├── saluer.json
@@ -112,10 +115,10 @@ Casualties Unknown\                          (游戏文件夹)
 
 ## 使用方法
 
-- **表情轮盘**：按住 **Y**，指向一个表情，松开 **Y**。按 **Esc** 或在中心松开即可取消。超过 10 个表情时，用鼠标滚轮翻页。
-- **10 个表情**：挥手、竖大拇指、耸肩、鼓掌、跳个小舞、坐下、抖水，以及三个双人表情：摸头、拥抱、击掌。
-- **循环表情**（鼓掌、跳个小舞）：会一直持续，直到你移动或在轮盘中再次选择它。
-- **坐下**：一直坐着，直到你移动；坐下后耐力恢复速度翻倍（`SitRest` 设置，默认开启）。**抖水**：甩掉身上的水；浑身湿透时会让你干一些并消耗耐力；快干了时会有提示。
+- **表情轮盘**：按住 **Y**，指向一个表情，松开 **Y**。按 **Esc** 或在中心松开即可取消。超过 12 个表情时，用鼠标滚轮翻页。
+- **11 个表情**：挥手、竖大拇指、耸肩、鼓掌、跳个小舞、律动、坐下、抖水，以及三个双人表情：摸头、拥抱、击掌。
+- **循环表情**（鼓掌、跳个小舞、律动）：会一直持续，直到你移动或在轮盘中再次选择它。
+- **坐下**：一直坐着，直到你移动；坐下后耐力恢复速度翻倍（`SitRest` 设置，默认开启）。**抖水**：甩掉身上的水；浑身湿透时会让你干一些并消耗耐力；快干了时会有提示。没有毛的角色（Dune）在轮盘中的 **抖水** 显示为灰色。
 - **双人表情**（摸头、拥抱、击掌）。选择后会发起邀请：你的头顶会出现一个图标，持续 8 秒，附近的玩家都能看到，同时会有提示让你等待。其他玩家 **右键点击图标** 或按 **U** 键即可接受。
   - **摸头**：你走到对方面前摸摸他的头，对方会闭上眼睛。
   - **拥抱**：你走到对方身边，两人相拥；较高的一方会稍微弯腰。拥抱会一直持续，直到其中一人移动。
@@ -125,6 +128,7 @@ Casualties Unknown\                          (游戏文件夹)
 - **台词**：挥手、拥抱、击掌以及被摸头时，角色有时会随机说一句短台词（“嗨！”“谢谢。”……），有时什么也不说。每位玩家各自随机：不同屏幕上的台词可能不同。
 - **联机**：安装了本模组的其他玩家都能看到每个表情。
 - **语言**：英语、法语和简体中文，跟随游戏语言（默认英语）。
+- **新版本提示**：当 Nexus Mods 上有更新的 CU Emotes 时，主菜单左下角会显示一条简短提示，持续 15 秒，每次启动游戏只显示一次，游戏中从不显示。检查通过 CUCoreLib 的公开版本列表进行；离线时不显示任何内容。
 
 ## 常见问题
 
@@ -134,7 +138,7 @@ Casualties Unknown\                          (游戏文件夹)
   - 否则：请确认 `CUEmotes` 文件夹直接位于 `BepInEx\plugins\` 中（不是
     `BepInEx\plugins\CUEmotes\CUEmotes\`），并且 `CUCoreLib.dll` 在
     `BepInEx\plugins\` 中。`BepInEx\LogOutput.log` 中应包含
-    `Loading [CU Emotes 1.2.0]`。
+    `Loading [CU Emotes 1.3.0]`。
 - **主菜单中没有 MP 按钮**：
   - 请确认 `BepInEx\plugins\Together\` 存在，并且游戏是通过 Steam 启动的；
   - Together 可能被切换到了单人模式：`BepInEx\LogOutput.log` 中出现
@@ -142,7 +146,7 @@ Casualties Unknown\                          (游戏文件夹)
     图标按钮即可重新开启（游戏会重启）。
 - **开局时出现“CU Emotes: different versions”**：有玩家使用了其他版本的
   CU Emotes。所有人安装同一个 CU Emotes .zip 文件；每个人的
-  `BepInEx\LogOutput.log` 中都应显示 `Loading [CU Emotes 1.2.0]`。
+  `BepInEx\LogOutput.log` 中都应显示 `Loading [CU Emotes 1.3.0]`。
 
 ## 已知限制
 
@@ -161,14 +165,14 @@ Casualties Unknown\                          (游戏文件夹)
 | 分区 | 键 | 默认值 | 作用 |
 |---|---|---|---|
 | `[Wheel]` | `Key` | `Y` | 按住以打开轮盘的按键（`None` = 不使用轮盘） |
-| `[Wheel]` | `SlicesPerPage` | `10` | 轮盘每页最多显示的表情数（4 到 12） |
+| `[Wheel]` | `SlicesPerPage` | `12` | 轮盘每页最多显示的表情数（4 到 12）。从 1.2 或更早版本更新：你的文件里仍是 10，因为 BepInEx 会保留已有的值；（在游戏关闭时）改为 12，即可在一页中看到全部 11 个表情 |
 | `[Duo]` | `AcceptKey` | `U` | 接受双人表情邀请的备用按键 |
 | `[Keys]` | `DirectKeys` | `true` | 允许使用表情的快捷键 |
 | `[Gameplay]` | `SitRest` | `true` | 坐下后耐力恢复速度翻倍（联机时以房主的设置为准，对所有人生效）。默认开启：设为 `false` 即可关闭 |
 | `[Gameplay]` | `NoAutoSit` | `false` | 角色静止 12 秒后不再自动坐下（“坐下”表情仍可使用） |
 | `[Keys]` | 每个表情一个键 | `None` | 可选快捷键，例如 `saluer = J` |
 
-`[Keys]` 分区中的表情名称：`saluer`（挥手）、`pouce`（竖大拇指）、`haussement`（耸肩）、`applaudir`（鼓掌）、`danse`（跳个小舞）、`caresser`（摸头）、`calin`（拥抱）、`tope`（击掌）、`asseoir`（坐下）、`ebrouer`（抖水）。
+`[Keys]` 分区中的表情名称：`saluer`（挥手）、`pouce`（竖大拇指）、`haussement`（耸肩）、`applaudir`（鼓掌）、`danse`（跳个小舞）、`caresser`（摸头）、`calin`（拥抱）、`tope`（击掌）、`asseoir`（坐下）、`ebrouer`（抖水）、`groove`（律动）。
 
 `[Debug]` 和 `[Network]` 分区用于开发，请保持不变。
 
@@ -233,19 +237,22 @@ MIT © heuryus。见 [LICENSE](LICENSE)。
   5.4.23.5，这些模组是用该版本测试的。
 - BepInEx 6（6.0.0-pre、“Bleeding Edge”版本）无法与这些模组一起使用。
 
-### CUCoreLib 1.1
+### CUCoreLib 1.1 或 1.2
 
 1. 打开 CUCoreLib 的官方版本列表页面：  
    https://github.com/jimmyking9999999/CUCoreLib/releases
-2. 找到“v1.1”版本：  
+2. 找到“v1.2”版本（正式版使用 Together 5.5.7 时必需）：  
+   https://github.com/jimmyking9999999/CUCoreLib/releases/tag/v1.2  
+   在试玩版上，CU Emotes 是用“v1.1”测试的：  
    https://github.com/jimmyking9999999/CUCoreLib/releases/tag/v1.1
 3. 在其“Assets”部分点击 `CUCoreLib.dll`（不需要 CUCoreLib.xml）。  
-   直接链接：https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.1/CUCoreLib.dll
+   直接链接（1.2）：https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.2/CUCoreLib.dll  
+   直接链接（1.1）：https://github.com/jimmyking9999999/CUCoreLib/releases/download/v1.1/CUCoreLib.dll
 
 注意：
 
-- 列表顶部的“Nightly Build”（v1.1-alpha-nightly）是测试版，不要下载。
-- 也不要下载 v1.0.7.2“Demo LTS”：CU Emotes 是用 1.1 测试的，试玩版也是。
+- 列表顶部的“Nightly Build”（v1.2-alpha-nightly）是测试版，不要下载。
+- 也不要下载 v1.0.7.2“Demo LTS”。
 
 Nexus Mods 上也有（需免费账号）：https://www.nexusmods.com/scavprototype/mods/341
 
@@ -253,17 +260,22 @@ Nexus Mods 上也有（需免费账号）：https://www.nexusmods.com/scavprotot
 
 1. 打开 Casualties Together 的官方版本列表页面（无需账号）：  
    https://github.com/creaturefeaturelarry/casualties-together/releases
-2. 找到“Multiplayer mod 5.5.0”版本：它包含两个游戏版本的文件。  
-   https://github.com/creaturefeaturelarry/casualties-together/releases/tag/v5.5.0
+2. 找到对应你游戏的版本：
+   - 试玩版：“Multiplayer mod 5.5.0”，其中包含试玩版文件（Together 5.4.1 LTS）：  
+     https://github.com/creaturefeaturelarry/casualties-together/releases/tag/v5.5.0
+   - 正式版：“Multiplayer mod 5.5.7”：  
+     https://github.com/creaturefeaturelarry/casualties-together/releases/tag/v5.5.7
 3. 在其“Assets”部分点击对应你游戏的文件：
    - 试玩版（Together 5.4.1 LTS）：`MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip`  
      直接链接：https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.4.1_demo7.0.1_bepinex5.4.23.5.zip  
-   - 正式版（Together 5.5.0）：`MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip`  
-     直接链接：https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.0/MPMod_5.5.0_fullgame1.0_bepinex5.4.23.5.zip
+   - 正式版（Together 5.5.7）：`MPMod_5.5.7_fullgame1.0.2_bepinex5.4.23.5.zip`  
+     直接链接：https://github.com/creaturefeaturelarry/casualties-together/releases/download/v5.5.7/MPMod_5.5.7_fullgame1.0.2_bepinex5.4.23.5.zip
 4. 打开下载的 .zip 文件，按照其中的 INSTALLATION.txt 安装。
 
 注意：
 
+- 页面顶部显示的是更新的版本（5.5.8 或更高）：CU Emotes 是用 5.5.7 测试的，
+  并且所有玩家必须使用相同版本。
 - 没有单独的“5.4.1”版本：试玩版文件在 5.5.0 版本中。
 - 不要下载 5.4.0 的文件（旧版本），也不要下载旧的
   `krokosha-multiplayer-mod-5.4.1.xx.zip`：虽然名字里有“5.4.1”，它们是 1.x 版本。
