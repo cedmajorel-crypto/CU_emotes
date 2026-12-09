@@ -15,7 +15,7 @@ namespace CUEmotes
     {
         public const string ModGUID = "heuryus.cuemotes";      // identifiant unique du mod (sert aussi de nom au fichier de config)
         public const string ModName = "CU Emotes";
-        public const string ModVersion = "1.2.0";
+        public const string ModVersion = "1.3.0";
         public const string CanalPrefixe = "cuemotes.";   // préfixe de tous nos futurs canaux réseau (CUCoreLib MultiplayerApi), pour ne jamais entrer en collision avec un autre mod
 
         // Journal du mod : chaque ligne apparaît dans BepInEx\LogOutput.log, préfixée par [Info   :CU Emotes]
@@ -53,7 +53,7 @@ namespace CUEmotes
                 "true = writes the limb table of each character to the log (useful for development).");
 
             JournalAngles = Config.Bind("Debug", "LogAngles", false,
-                "true = during the first half-second of each emote, writes the angles of the six arm segments every frame (set by the game → displayed). Verbose: turn off after testing.");
+                "true = during the first half-second of each emote, writes the angles of the six arm segments every frame (set by the game → displayed); also, while the local player stands without an emote, writes the leg pose (angles, joints, lowest point) every 0.5 s. Verbose: turn off after testing.");
 
             JournalRoue = Config.Bind("Debug", "LogInventoryWheel", false,
                 "true = the first time the game's inventory wheel opens, writes the list of its elements to the log (useful for development).");
@@ -73,7 +73,7 @@ namespace CUEmotes
                 "Key that reloads the emote JSON files when HotReload = true. None = disabled.");
             ToucheRoue = Config.Bind("Wheel", "Key", KeyCode.Y,
                 "Key to hold to open the emote wheel; point at a slice with the mouse and release to play. Esc or release in the center = cancel. None = wheel disabled.");
-            RoueParPage = Config.Bind("Wheel", "SlicesPerPage", 10,
+            RoueParPage = Config.Bind("Wheel", "SlicesPerPage", 12,
                 new ConfigDescription("Maximum number of emotes per wheel page (beyond that: pages, switched with the mouse wheel).", new AcceptableValueRange<int>(4, 12)));
             ToucheAccepter = Config.Bind("Duo", "AcceptKey", KeyCode.U,
                 "Fallback key to accept another player's two-player emote offer (the one under the cursor, otherwise the nearest player's). Right-clicking the icon does the same. None = disabled.");
@@ -119,6 +119,50 @@ namespace CUEmotes
 
             Logger.LogInfo($"Compatibility: {Compat.Decrire()}");
             Logger.LogInfo($"Plugin {ModName} v{ModVersion} loaded — {EmoteLibrary.Emotes.Count} emote(s)");
+        }
+
+        // ------------------------------------------------------------------
+        // Nouvelle version (1.3) : vérification en ligne fournie par CUCoreLib (CUCoreUtils.CheckModVersion, liste
+        // publique des versions Nexus). Lancée une fois, à la première image. Hors ligne ou en cas d'erreur : rien,
+        // sans message. Si une version plus récente existe : un petit texte au MENU seulement (jamais en partie),
+        // une seule fois par session, pendant DureeAvisVersion secondes.
+        // ------------------------------------------------------------------
+        private const float DureeAvisVersion = 15f;
+        private bool _versionDemandee;
+        private string _versionActuelle, _versionPublique;   // posées par le rappel de CUCoreLib (version plus récente seulement)
+        private float _avisDebut = -1f;
+        private bool _avisFini;
+        private GUIStyle _styleAvis;
+
+        private void Update()
+        {
+            if (_versionDemandee) return;
+            _versionDemandee = true;
+            try { DemanderVersion(); }
+            catch (System.Exception ex) { Logger.LogInfo($"Update check unavailable ({ex.GetType().Name}): skipped"); }   // CUCoreLib trop ancien
+        }
+
+        // À part (NoInlining) : si CUCoreLib n'a pas CheckModVersion, l'erreur arrive à l'appel de cette méthode et Update la rattrape.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private void DemanderVersion()
+        {
+            CUCoreLib.Helpers.CUCoreUtils.CheckModVersion(ModGUID, (actuelle, derniere) =>
+            {
+                _versionActuelle = actuelle;
+                _versionPublique = derniere;
+                Logger.LogInfo($"Update check: CU Emotes {derniere} is available (this is {actuelle})");
+            });
+        }
+
+        private void OnGUI()
+        {
+            if (_versionPublique == null || _avisFini) return;
+            if (PlayerCamera.main != null) { if (_avisDebut >= 0f) _avisFini = true; return; }   // en partie : jamais ; déjà vu au menu : fini
+            if (_avisDebut < 0f) _avisDebut = Time.unscaledTime;
+            if (Time.unscaledTime - _avisDebut > DureeAvisVersion) { _avisFini = true; return; }
+            if (_styleAvis == null)
+                _styleAvis = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 60), alignment = TextAnchor.LowerLeft, normal = { textColor = new Color(1f, 1f, 1f, 0.8f) } };
+            GUI.Label(new Rect(10f, 0f, Screen.width - 20f, Screen.height - 10f), Textes.T("update_available", _versionActuelle, _versionPublique), _styleAvis);
         }
 
         // Lit les préfabs des personnages (ceux que PlayerCamera.SpawnCharacter charge) et écrit, pour chacun,

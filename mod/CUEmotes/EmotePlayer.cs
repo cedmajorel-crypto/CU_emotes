@@ -791,6 +791,37 @@ namespace CUEmotes
             return angles;
         }
 
+        // Diagnostic jambes (même réglage LogAngles, 09/12/2026) : pose debout du jeu, joueur local, SANS emote en cours.
+        // Une ligne toutes les 0,5 s. Repère du corps (unités, x vers l'avant si isRight) : pour chaque segment,
+        // angle par rapport au corps, position du pivot du sprite, position de l'articulation (hanche / genou / cheville),
+        // bas du sprite (boîte englobante, transparence comprise) et nom du sprite. Ne change rien au jeu.
+        private static readonly string[] NomsJambes = { "ThighF", "CrusF", "FootF", "ThighB", "CrusB", "FootB" };
+        private static float _prochainJournalJambes;
+
+        public static void JournalJambes(Body b)
+        {
+            if (Plugin.JournalAngles == null || !Plugin.JournalAngles.Value) return;
+            if (b == null || !b.standing || b.limbs == null || PlayerCamera.main == null || PlayerCamera.main.body != b) return;
+            if (_parBody.ContainsKey(b.GetInstanceID()) || Time.time < _prochainJournalJambes) return;
+            _prochainJournalJambes = Time.time + 0.5f;
+            Transform c = b.transform;
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"Legs (standing, no emote) isRight={b.isRight} scale=({c.lossyScale.x:F3};{c.lossyScale.y:F3}) bodyZ={c.eulerAngles.z:F2} idle={b.idleTime:F1} s vel={b.rb.velocity.magnitude:F2}");
+            foreach (string nom in NomsJambes)
+            {
+                Limb l = null;
+                foreach (Limb x in b.limbs) if (x != null && x.name == nom) { l = x; break; }
+                if (l == null) { sb.Append($" | {nom} missing"); continue; }
+                Vector3 pivot = c.InverseTransformPoint(l.transform.position);
+                Vector3 art = c.InverseTransformPoint(Articulation(l));
+                var sr = l.GetComponent<SpriteRenderer>();
+                string bas = sr != null ? c.InverseTransformPoint(sr.bounds.min).y.ToString("F4") : "-";
+                string sprite = sr != null && sr.sprite != null ? $"{sr.sprite.name} flipX={sr.flipX}" : "-";
+                sb.Append($" | {nom} z={Mathf.DeltaAngle(c.eulerAngles.z, l.transform.eulerAngles.z):F2} pivot=({pivot.x:F4};{pivot.y:F4}) joint=({art.x:F4};{art.y:F4}) minY={bas} {sprite}");
+            }
+            Plugin.Logger.LogInfo(sb.ToString());
+        }
+
         // Une ligne par image : pour chaque segment, l'angle posé par le jeu puis l'angle affiché (jeu + geste).
         // Si la correction tient, l'angle du jeu évolue doucement d'une image à l'autre pendant un redressement.
         private static void EcrireAngles(Instance inst, float[] anglesJeu)

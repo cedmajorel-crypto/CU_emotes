@@ -11,6 +11,7 @@
     "cuemotes_wheel_page": "page {0}/{1} - mouse wheel",
     "cuemotes_offer_accept_key": "right-click or {0}: accept",
     "cuemotes_offer_accept": "right-click: accept",
+    "cuemotes_update_available": "CU Emotes {1} is available (you have {0})",
     "cuemotes_cant_emote": "Can't emote: {0}",
     "cuemotes_cant_offer": "Can't offer: {0}",
     "cuemotes_cant_accept": "Can't accept: {0}",

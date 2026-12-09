@@ -34,6 +34,9 @@ namespace CUEmotes
         private static readonly Color ContourNormal = new Color(1f, 1f, 1f, 0.55f);
         private static readonly Color ContourVise = Color.white;
         private static readonly Color ContourEnCours = new Color(0.51f, 1f, 0.42f, 1f);   // vert des barres d'état du jeu
+        // Part grisée (1.3) : emote que ce personnage ne peut pas faire du tout (S'ébrouer sans fourrure, Dune).
+        private static readonly Color FondGrise = new Color(0f, 0f, 0f, 0.5f);
+        private static readonly Color ContenuGrise = new Color(0.45f, 0.45f, 0.45f, 0.6f);
 
         private enum Etat { Fermee, ChoixEmote }
         private static Etat _etat = Etat.Fermee;
@@ -48,6 +51,7 @@ namespace CUEmotes
         private static GameObject _modeleNom;
         private static readonly List<Image> _fonds = new List<Image>();
         private static readonly List<Image> _contours = new List<Image>();
+        private static readonly List<Graphic> _contenus = new List<Graphic>();   // icône ou nom de chaque part (null si aucun)
         private static readonly List<EmoteDefinition> _emotesPage = new List<EmoteDefinition>();
         private static int _pageConstruite = -1, _nombreConstruit = -1;
 
@@ -254,6 +258,7 @@ namespace CUEmotes
             _emotesPage.Clear();
             _fonds.Clear();
             _contours.Clear();
+            _contenus.Clear();
             for (int i = _parts.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(_parts.GetChild(i).gameObject);
 
             Sprite[] sprites = SpritesDesParts(n);
@@ -272,24 +277,31 @@ namespace CUEmotes
                 Vector2 milieu = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * ((RayonInt + RayonExt) * 0.5f * Echelle);
 
                 Sprite icone = EmoteIcons.Obtenir(def);
+                _contenus.Add(null);
                 if (icone != null)
                 {
                     // Agrandissement entier (×3) tant que l'icône tient dans la part, sinon réduite à la taille maximale.
                     Vector2 taille = icone.rect.size * Echelle;
                     float max = Mathf.Max(taille.x, taille.y);
                     if (max > IconeMax) taille *= IconeMax / max;
-                    NouvelleImage("Icône " + def.Id, _parts, icone, taille).rectTransform.anchoredPosition = milieu;
+                    Image img = NouvelleImage("Icône " + def.Id, _parts, icone, taille);
+                    img.rectTransform.anchoredPosition = milieu;
+                    _contenus[i] = img;
                 }
                 else
                 {
                     TextMeshProUGUI nom = ClonerTexte(_modeleNom, _parts, "Nom " + def.Id);
                     if (nom != null)
                     {
-                        nom.rectTransform.sizeDelta = new Vector2(120f, 70f);
+                        // Largeur limitée à celle de la part (corde au milieu de l'anneau, moins une marge) : à 12 parts,
+                        // deux noms voisins de 120 de large se toucheraient en haut et en bas de la roue (corde 113).
+                        float corde = 2f * (RayonInt + RayonExt) * 0.5f * Echelle * Mathf.Sin(Mathf.PI / n) - 6f;
+                        nom.rectTransform.sizeDelta = new Vector2(Mathf.Min(120f, corde), 70f);
                         nom.rectTransform.anchoredPosition = milieu;
                         nom.fontSize = 12f;
                         nom.enableWordWrapping = true;
                         nom.text = def.Nom;
+                        _contenus[i] = nom;
                     }
                 }
             }
@@ -474,6 +486,13 @@ namespace CUEmotes
             _visee = Mathf.FloorToInt((angle + pas * 0.5f) / pas) % n;
         }
 
+        // Emote impossible pour ce personnage quoi qu'il fasse (pas une gêne passagère comme l'eau) : part grisée.
+        // Le clic reste possible et donne le message de refus habituel (EmoteActions.RaisonRefus).
+        private static bool Grisee(EmoteDefinition def, Body joueur)
+        {
+            return def != null && joueur != null && def.Action == EmoteActions.Ebrouer && Compat.SansFourrure(joueur);
+        }
+
         private static void Colorer(Body joueur)
         {
             EmoteDefinition enCours = EmotePlayer.EstActive(joueur) ? EmotePlayer.Courante(joueur) : null;
@@ -481,7 +500,9 @@ namespace CUEmotes
             for (int i = 0; i < _fonds.Count; i++)
             {
                 bool vise = i == _visee;
-                if (_fonds[i] != null) _fonds[i].color = vise ? FondVise : FondNormal;
+                bool grise = Grisee(_emotesPage[i], joueur);
+                if (_fonds[i] != null) _fonds[i].color = vise ? FondVise : grise ? FondGrise : FondNormal;
+                if (i < _contenus.Count && _contenus[i] != null) _contenus[i].color = grise ? ContenuGrise : Color.white;
                 if (_contours[i] != null)
                     _contours[i].color = (_emotesPage[i] == enCours || _emotesPage[i] == offerte) ? ContourEnCours : (vise ? ContourVise : ContourNormal);
             }

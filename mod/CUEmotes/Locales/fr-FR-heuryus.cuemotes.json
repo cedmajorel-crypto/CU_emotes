@@ -11,6 +11,7 @@
     "cuemotes_wheel_page": "page {0}/{1} - molette",
     "cuemotes_offer_accept_key": "clic droit ou {0} : accepter",
     "cuemotes_offer_accept": "clic droit : accepter",
+    "cuemotes_update_available": "CU Emotes {1} est disponible (vous avez la {0})",
     "cuemotes_cant_emote": "Emote impossible : {0}",
     "cuemotes_cant_offer": "Offre impossible : {0}",
     "cuemotes_cant_accept": "Impossible d'accepter : {0}",

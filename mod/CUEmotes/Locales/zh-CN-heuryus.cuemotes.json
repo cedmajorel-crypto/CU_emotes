@@ -11,6 +11,7 @@
     "cuemotes_wheel_page": "第 {0}/{1} 页 - 滚轮",
     "cuemotes_offer_accept_key": "右键或 {0}：接受",
     "cuemotes_offer_accept": "右键：接受",
+    "cuemotes_update_available": "CU Emotes {1} 已发布（当前版本 {0}）",
     "cuemotes_cant_emote": "无法做动作：{0}",
     "cuemotes_cant_offer": "无法发起：{0}",
     "cuemotes_cant_accept": "无法接受：{0}",

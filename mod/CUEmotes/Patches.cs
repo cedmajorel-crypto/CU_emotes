@@ -117,6 +117,7 @@ namespace CUEmotes
             private static void Postfix(Body __instance)
             {
                 EmoteActions.RendreAssise(__instance);
+                EmotePlayer.JournalJambes(__instance);   // diagnostic, seulement avec [Debug] LogAngles = true
                 if (EmotePlayer.NombreActives > 0) EmotePlayer.AppliquerPose(__instance);
             }
 
