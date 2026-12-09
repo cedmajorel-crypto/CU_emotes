@@ -1,0 +1,24 @@
+[F] hanche (-0.131;-0.120) cheville (-0.871;-1.492) ; debout cuisse -6.0 tibia -68.6 pied +34.6 (à l'écran) ; écart FK 0.03 px
+     sol y=-2.668 ; pointe x=-0.466, talon x=-0.640 ; longueur au sol 1.4 px
+      plat: cuisse   -5.78 tibia  -62.78 pied +103.18 | à l'écran -5.8/-68.6/+34.6 | pointe dx +0.00 h +0.00 px, talon h +0.25 px, plus bas +0.00 px, genou x +0.2 px
+        35: cuisse  +32.48 tibia  -84.06 pied  +51.20 | à l'écran +32.5/-51.6/-0.4 | pointe dx +0.00 h +0.00 px, talon h +1.01 px, plus bas -0.01 px, genou x +5.0 px
+      37.5: cuisse  +33.92 tibia  -82.44 pied  +45.63 | à l'écran +33.9/-48.5/-2.9 | pointe dx -0.00 h +0.00 px, talon h +1.05 px, plus bas -0.10 px, genou x +5.1 px
+        40: cuisse  +35.09 tibia  -80.41 pied  +39.93 | à l'écran +35.1/-45.3/-5.4 | pointe dx -0.00 h +0.00 px, talon h +1.09 px, plus bas -0.19 px, genou x +5.3 px
+     transition 35° <-> plat : glissement max pointe 0.91 px, point le plus bas -0.91 px
+     transition 37.5° <-> plat : glissement max pointe 1.03 px, point le plus bas -1.02 px
+     transition 40° <-> plat : glissement max pointe 1.15 px, point le plus bas -1.14 px
+[B] hanche (-0.134;-0.116) cheville (-0.216;-1.562) ; debout cuisse +24.7 tibia -49.8 pied +46.3 (à l'écran) ; écart FK 0.03 px
+     sol y=-2.635 ; pointe x=+0.418, talon x=+0.242 ; longueur au sol 1.4 px
+      plat: cuisse  +24.68 tibia  -74.73 pied  +96.38 | à l'écran +24.7/-50.0/+46.3 | pointe dx +0.00 h +0.03 px, talon h -0.00 px, plus bas -0.00 px, genou x +4.1 px
+        35: cuisse  +55.67 tibia  -76.67 pied  +32.34 | à l'écran +55.7/-21.0/+11.3 | pointe dx +0.00 h +0.03 px, talon h +0.82 px, plus bas +0.03 px, genou x +7.0 px
+      37.5: cuisse  +56.11 tibia  -73.66 pied  +26.38 | à l'écran +56.1/-17.5/+8.8 | pointe dx +0.00 h +0.03 px, talon h +0.87 px, plus bas +0.03 px, genou x +7.0 px
+        40: cuisse  +56.21 tibia  -70.19 pied  +20.31 | à l'écran +56.2/-14.0/+6.3 | pointe dx +0.00 h +0.03 px, talon h +0.92 px, plus bas +0.03 px, genou x +7.0 px
+     transition 35° <-> plat : glissement max pointe 0.82 px, point le plus bas -0.80 px
+     transition 37.5° <-> plat : glissement max pointe 0.94 px, point le plus bas -0.92 px
+     transition 40° <-> plat : glissement max pointe 1.07 px, point le plus bas -1.06 px
+--- propositions (pointe 35°) ---
+[F] 1 clé(s) : 0.50-> (+16.3, -83.8, +84.6) | glissement max 0.26 px, plus bas -0.26 px
+[F] 2 clé(s) : 0.33-> (+9.4, -79.2, +92.8) ; 0.67-> (+22.6, -86.1, +74.8) | glissement max 0.12 px, plus bas -0.12 px
+[B] 1 clé(s) : 0.50-> (+44.5, -85.9, +70.2) | glissement max 0.21 px, plus bas -0.20 px
+[B] 2 clé(s) : 0.33-> (+38.5, -84.5, +80.6) ; 0.67-> (+49.6, -85.1, +58.5) | glissement max 0.08 px, plus bas -0.07 px
+respiration : hanche y de -0.187 à -0.061 (1.01 px)
