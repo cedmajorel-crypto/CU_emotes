@@ -1,9 +1,11 @@
 # CU Emotes emote format, created by heuryus
 
 - Mod page: https://www.nexusmods.com/scavprototype/mods/971
-- Format version: **1.0**
-- This document describes the format as CU Emotes 1.3.0 reads it. Source references (`file:line`) point to the
-  public CU Emotes repository at version 1.3.0, paths from its root, so anyone can check them.
+- Format version: **1.1** (1.0 + the `Tail` segment, section 4.8, `sons`, section 10.3, and `yeuxFermes` on solo
+  emotes, section 10.4; read from CU Emotes 1.4)
+- This document describes the format as CU Emotes 1.3.0 reads it, plus section 4.8 (CU Emotes 1.4). Source
+  references (`file:line`) point to the public CU Emotes repository at version 1.3.0, paths from its root, so anyone
+  can check them; section 4.8 names the methods instead, until 1.4 is published.
 
 ## How to read this document
 
@@ -121,9 +123,10 @@ file, it points to `EmoteDefinition.cs`.
 | `ordre` | integer | | no | 1000 | place in the wheel, smaller = first; ties keep the file order | `:53`; `EmoteLibrary.cs:83-85` |
 | `touche` | string | | no | none | a Unity `KeyCode` name (`J`, `K`, `F5`...), case ignored. An unknown name gives no key; it is not an error. A number (`106` or `"106"`) is also read, as the numeric value of `KeyCode`: write the name instead. This is only the default key: once the config file of the mod exists, its `[Keys]` section decides | `:58`; `EmoteLibrary.cs:69-71`, `:100-104` |
 | `icone` | string | | no | none | PNG file name in the `emotes` folder, shown in the wheel (24×24 px recommended). The file must exist. If it is missing, the wheel shows the name and the log has a warning; the 1.3.0 validator does not reject the file (section 15) | `:52`; `EmoteIcons.cs:27-36` |
+| `formatVersion` | string | | no | `"1.0"` | the version of this format that the file follows: `"1.1"` when it uses the `Tail` segment (section 4.8). Never a reason to skip a file: a reader loads a newer version and ignores what it does not know. The validator warns about an unknown value, or about `Tail` without `"1.1"` | `EmoteDefinition.cs` (`FormatVersion`, `AvertissementFormat`) |
 
 Top-level fields of the extensions (Part B): `type`, `partenaire`, `attente`, `phrasesCible`, `yeuxFermes`,
-`egaliserEpaules`, `accepteurMarche` (section 12), `action`, `phrases`, `phraseDelai` (section 10), `sprites`
+`egaliserEpaules`, `accepteurMarche` (section 12), `action`, `phrases`, `phraseDelai`, `sons` (section 10), `sprites`
 (section 9).
 
 Warning (not an error): if `duree` is more than 0.5 s after the last key of `cles`, `enveloppe` or `decalages`, the
@@ -243,6 +246,7 @@ chain order in the JSON is what makes children follow their parent (measured in 
   - `absolu: true`: the cumulative angle is the angle of the segment **relative to the body**. 0 = the segment has
     the same rotation as the body. For the arms, that is hanging straight down. `EmotePlayer.cs:888-894`.
 - Aimed chains (section 11) compute some angles themselves when they have a target.
+- The tail (`Tail`) follows the same sign rule; what 0 means for it is in section 4.8.
 
 ### 4.3 Order of operations, each frame
 
@@ -321,6 +325,46 @@ if oscillation exists and amplitude != 0 and t >= debut:
 - The validator checks that a loop closes: for each segment, the full angle (section 4.6, oscillation included) at
   `debutBoucle` and at `duree` must differ by at most 0.5°, and the offset by at most 0.05 px on x and on y
   (`EmoteDefinition.cs:308-321`). `trajet` (section 11) is not part of this check.
+
+### 4.8 The tail (`Tail`, format 1.1)
+
+The three playable characters have a tail. It is not one of the 15 limbs: it is a separate object attached to
+`DownTorso`, drawn behind it, and the game turns it every frame by itself (it trails behind when the character
+moves, and goes back to about **+24°** from `DownTorso` when the character stands still, in 1 to 3 s).
+
+- **One segment, alone in its chain:** `"segments": ["Tail"]`. A chain that mixes `Tail` with limbs is rejected.
+- **Fields used:** `angles` (one entry), `absolu`, `enveloppe`, `indispensable`. The fields `vise`, `trajet`,
+  `preparation`, `repli`, `decalages`, `ordres`, `ordresSiSeul` and `mainLibre` are rejected on a `Tail` chain.
+  `images` and `sprites` (section 9) cannot target `Tail`.
+- **Sign:** as section 4.2, mirrored when the character faces left. The tail points backward, so a positive angle
+  moves its tip **down**, a negative angle moves it **up**.
+- **What 0 means:**
+  - `absolu: false` (default): the angle is added to the angle the game gives the tail at that frame. 0 = the tail
+    moves as without the emote.
+  - `absolu: true`: the angle of the tail **relative to the body**. 0 = in line with the body; the game's resting
+    angle is about +24° plus the lean of `DownTorso`.
+- **End of the emote:** the mod stops setting the angle; the game turns the tail back from the last angle of the
+  emote to its own angle, smoothly.
+- **Missing tail:** a character without a tail (none today, maybe a modded one) treats `Tail` as a missing limb: the
+  chain is skipped, or the emote is refused if the chain is `indispensable` (section 8.3).
+- **Older readers:** CU Emotes 1.3 and older do not know `Tail`: they skip the chain as a missing limb and play the
+  rest of the emote. Because a chain was skipped, they also apply the `ordresSiSeul` of the other chains (section
+  8.3, step 8): avoid `ordresSiSeul` in an emote that has a `Tail` chain. The 1.3 validator accepts the file.
+- Write `"formatVersion": "1.1"` in a file that uses `Tail`.
+
+Example (Groove: a light sway of ±6° on top of the game angle, tip up in the first pose, down in the second):
+
+```json
+{
+  "segments": ["Tail"],
+  "angles": [
+    { "cles": [[0, 0], [0.4, -6], [0.55, -6], [0.9, 6], [1.05, 6], [1.4, -6]] }
+  ]
+}
+```
+
+Source: `EmotePlayer.cs` (`TrouverQueue`, `QueueAvant`, `QueueApres`, the `EstQueue` case of `Resoudre`),
+`Patches.cs` (`TailScriptPatch`), `EmoteDefinition.cs` (`EstQueue`, `Valider`).
 
 ## 5. Examples
 
@@ -708,6 +752,39 @@ recognise.
 
 **If not supported:** no speech bubble.
 
+### 10.3 Sounds (`sons`, format 1.1)
+
+| Field | Type | Unit | Default | Rules | Source |
+|---|---|---|---|---|---|
+| `sons` | array of `{ "t": number, "son": string }` | | none | no `null` entry; `t` ≥ 0 and < `duree`; `son` not empty | `EmoteDefinition.cs` (`Sons`, `Valider`) |
+| `sons[].t` | number | s | 0 | time after the start of the emote | |
+| `sons[].son` | string | | | name of the sound. Known in CU Emotes 1.4: `"bark"` (the game's bark, as with the bark key) | `EmoteDefinition.SonsConnus` |
+
+```json
+"sons": [{ "t": 0.1, "son": "bark" }, { "t": 0.7, "son": "bark" }]
+```
+
+- Each sound plays once, when its time has passed. In a loop, only during the first pass (`EmotePlayer.cs`,
+  `JouerSons`).
+- Every machine that shows the emote plays the sound for that character, like the other parts of the emote. With
+  Casualties Together, the other player hears it once: Together only sends the bark of the bark key, not a bark
+  made by an emote. A player on CU Emotes 1.3 or older hears nothing.
+- `"bark"` follows the game's rules: no bark less than 0.5 s after the previous one (or after eating), and none
+  while the character is out of breath (low stamina). Space two barks by 0.6 s or more.
+- **An unknown sound name is not an error**, unlike the other lists of choices (section 13, rule 4): the file
+  loads, that sound is skipped, and the validator and the mod's log give a warning. New sounds can then be added
+  later without older readers rejecting the emote.
+
+**If not supported:** silence; the emote plays the same.
+
+### 10.4 Closed eyes on a solo emote (`yeuxFermes`, format 1.1)
+
+`yeuxFermes: true` (section 12.2) also works on a solo emote: the character keeps the eyes closed during the whole
+emote, on every machine that shows it (`EmotePlayer.cs`, `Suivre`). CU Emotes 1.3 reads the field but uses it only
+for two-player emotes.
+
+**If not supported:** the eyes stay open.
+
 ## 11. Aimed gestures
 
 In a two-player emote, the arm of a chain goes to a point on the partner, computed each frame.
@@ -817,7 +894,7 @@ not specified (section 14).
 | `partenaire` | emote object | none | only with `type: "a_deux"`; section 12.3 | `:69`, `:362-373` |
 | `attente` | emote object | none | only with `type: "a_deux"`; section 12.3 | `:83`, `:352-361` |
 | `phrasesCible` | like `phrases` (section 10.2) | none | only with `type: "a_deux"` and no `partenaire`; phrases of the target, chosen like `phrases` (timing with `phraseDelai`: section 14) | `:89`, `:345-347`; `EmoteDuo.cs:315` |
-| `yeuxFermes` | bool | `false` | the offerer also closes the eyes (the target always does) | `:74`; `EmoteDuo.cs:336-338` |
+| `yeuxFermes` | bool | `false` | the offerer also closes the eyes (the target always does). On a solo emote: section 10.4 | `:74`; `EmoteDuo.cs:336-338` |
 | `egaliserEpaules` | bool | `false` | needs `partenaire`; the taller character crouches until both shoulders are at the same height, computed on each machine | `:75-77`, `:350` |
 | `accepteurMarche` | bool | `false` | needs `partenaire`; the accepter walks and the offerer waits | `:78-80`, `:351` |
 
@@ -893,7 +970,7 @@ Rules to add fields without breaking anything:
    field next to it.
 4. **New values in a list of choices** (`type`, `action`, `vise`, `courbe`): the current validator rejects
    unknown values, so an older reader skips the whole emote. That is safer than playing it wrong, but authors
-   should know it.
+   should know it. Exception: `sons[].son` (section 10.3), where an unknown sound is skipped with a warning.
 5. **New field names in French**, in the same style (`camelCase`, no accents), so the format stays consistent.
 6. **Say whether a new field is core (Part A) or an extension (Part B).**
 7. **Change the format version** of this document: the second number (1.1, 1.2...) for added optional fields, the
@@ -901,7 +978,8 @@ Rules to add fields without breaking anything:
 8. **Update the validator, this document and the reference checks together.** For a new field: name, type, unit,
    default, rules and source line.
 
-There is no version field inside the emote files today (see section 15).
+Emote files can say which version they follow with `formatVersion` (section 3.1). Format 1.1 adds the `Tail`
+segment (section 4.8), `sons` (section 10.3) and `yeuxFermes` on solo emotes (section 10.4).
 
 ## 14. Not specified yet
 
@@ -929,9 +1007,6 @@ What CU Emotes 1.3.0 does in these cases is not part of the format and may chang
 
 These items are planned for CU Emotes 1.4. They are **not in the mod yet**.
 
-- **`formatVersion`** (top level, string, optional, default `"1.0"`): the version of this format that the file
-  follows. CU Emotes 1.3.0 does not read it; as an unknown field it is ignored (section 2), so files can already
-  include it. The validator will accept it.
 - **`enveloppe`**: the validator will check that every value is in 0..1.
 - **`icone`**: the validator will check that the PNG file exists.
 

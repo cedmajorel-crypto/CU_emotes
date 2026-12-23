@@ -8,7 +8,7 @@ Emotes for **Casualties: Unknown**, visible to the other players in co-op (with 
 
 ## Requirements
 
-- Casualties: Unknown (full game or demo), on Windows.
+- Casualties: Unknown 1.1.0 (full game) or the demo, on Windows.
 - BepInEx 5.4.23.5 (Windows x64):  
   https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.5/BepInEx_win_x64_5.4.23.5.zip
 - CUCoreLib 1.1 or 1.2 (Together 5.5.7 needs 1.2):  
@@ -104,6 +104,7 @@ Casualties Unknown\                          (game folder)
             │   ├── haussement.json
             │   ├── pouce.json
             │   ├── saluer.json
+            │   ├── tailwag.json
             │   └── tope.json
             └── Locales\
                 ├── EN-heuryus.cuemotes.json
@@ -117,18 +118,19 @@ the main menu.
 
 ## Usage
 
-- **Emote wheel**: hold **Y**, point at an emote, release **Y**. Press **Esc**, or release in the centre, to cancel. With more than 12 emotes, the mouse wheel changes page.
-- **11 emotes**: Wave, Thumbs up, Shrug, Clap, Dance, Groove, Sit down, Shake off, and three duo emotes: Head pat, Hug, High five.
-- **Looping emotes** (Clap, Dance, Groove) run until you move or pick them again in the wheel.
+- **Emote wheel**: hold **Y**, point at an emote, release **Y**. Press **Esc**, or release in the centre, to cancel. With more than 12 emotes, the mouse wheel changes page. Optional **Quick replay**: a short press replays your last emote (see the settings).
+- **12 emotes**: Wave, Thumbs up, Shrug, Clap, Dance, Groove, Tail wag, Sit down, Shake off, and three duo emotes: Head pat, Hug, High five.
+- **Looping emotes** (Clap, Dance, Groove, Tail wag) run until you move or pick them again in the wheel.
+- **Tail wag**: your character wags its tail, eyes closed, and barks twice at the start (no bark when out of breath). The tail also sways during the Groove.
 - **Sit down** keeps you seated until you move; once seated, your stamina recovers twice as fast (`SitRest` setting, on by default). **Shake off** shakes the water off: when you are soaked it dries you a little and costs some stamina; a message tells you when you are already almost dry. For a character without fur (Dune), **Shake off** is greyed out in the wheel.
 - **Duo emotes** (Head pat, Hug, High five). Choosing one makes an offer: an icon appears above your head for 8 seconds, for the players around you, and a message reminds you to wait. Another player accepts with a **right-click on the icon**, or the **U** key.
   - **Head pat**: you walk up to them and pat their head; they close their eyes.
   - **Hug**: you walk up to them and you hug; the taller one leans down a little. The hug lasts until one of you moves.
   - **High five**: you raise your hand as soon as you offer; the other player walks up to you, then you high five.
   - Either player can stop at any time by moving, jumping, attacking, throwing or opening the inventory.
-  - With no other player who has the mod, the message "Needs another player (co-op)" is shown and no offer is made.
+  - By default, they only appear in the wheel when another player with CU Emotes is in your game (`HideCoopEmotes` setting). If you show them anyway and nobody can accept, the message "Needs another player (co-op)" is shown.
 - **Phrases**: during Wave, Hug, High five, and when your head is patted, your character sometimes says a short random line ("Hi!", "Thanks."…), or nothing. Each player rolls their own: the line can differ from one screen to the other.
-- **Co-op**: every emote is seen by the other players who have the mod.
+- **Co-op**: every emote is seen by the other players who have the mod. The duo emotes appear in the wheel when a friend with CU Emotes joins your game.
 - **Languages**: English, French and Simplified Chinese, following the game's language (English by default).
 - **Update notice**: when a newer CU Emotes is out on Nexus Mods, a short message appears at the bottom left of the main menu for 15 seconds, once per session, never during a run. The check uses CUCoreLib's public version list; offline, nothing is shown.
 
@@ -140,7 +142,7 @@ the main menu.
   - otherwise: check that the `CUEmotes` folder is directly in
     `BepInEx\plugins\` (not `BepInEx\plugins\CUEmotes\CUEmotes\`) and that
     `CUCoreLib.dll` is in `BepInEx\plugins\`. `BepInEx\LogOutput.log` must
-    contain `Loading [CU Emotes 1.3.0]`.
+    contain `Loading [CU Emotes 1.4.0]`.
 - **No MP button** in the main menu:
   - check that `BepInEx\plugins\Together\` exists and that the game was
     launched through Steam;
@@ -149,13 +151,14 @@ the main menu.
     main menu to turn it back on (the game restarts).
 - **"CU Emotes: different versions"** at the start of a game: a player has
   another version of CU Emotes. Everyone installs the same CU Emotes .zip file;
-  each `BepInEx\LogOutput.log` must show `Loading [CU Emotes 1.3.0]`.
+  each `BepInEx\LogOutput.log` must show `Loading [CU Emotes 1.4.0]`.
 
 ## Known limitations
 
 - **Co-op was tested on the demo** (Casualties Together 5.4.1, two players). **The full game was tested in solo only**: co-op on the full game is in beta.
+- **Together 5.5.7 was made for game 1.0.2**: on 1.1.0, loading a saved co-op run may fail until Together updates (not a CU Emotes issue).
 - **Not tested with 3 or more players.**
-- **Characters**: tested with the base character, Milky and Dune (Milky and Dune as non-player characters spawned with the game console, not played). The hug was not tested between Milky and Dune.
+- **Characters**: tested with the base character, Milky and Dune (played in solo). The hug was not tested between Milky and Dune.
 - With a skin that replaces the hand, the thumbs up is not drawn (the gesture is still played).
 - **Prosthetics** (full game): tested in solo during development (before 1.0),
   with a prosthetic front arm: the emotes worked; an amputated arm too. Not
@@ -164,33 +167,39 @@ the main menu.
 
 ## Optional: settings
 
-Not needed to play. Edit `BepInEx\config\heuryus.cuemotes.cfg` with a text editor while the game is closed.
+Not needed to play. In game: **Options > "CU Emotes"** tab; changes apply right away. You can also edit `BepInEx\config\heuryus.cuemotes.cfg` with a text editor, even while the game runs: it is read again when you save it.
 
 | Section | Key | Default | Meaning |
 |---|---|---|---|
 | `[Wheel]` | `Key` | `Y` | Key to hold to open the wheel (`None` = no wheel) |
-| `[Wheel]` | `SlicesPerPage` | `12` | Maximum emotes per wheel page (4 to 12). Updating from 1.2 or older: your file still says 10, because BepInEx keeps existing values; change it to 12 (game closed) to see all 11 emotes on one page |
+| `[Wheel]` | `QuickReplay` | `false` | `true` = a short press of the wheel key replays your last emote; hold the key to open the wheel |
+| `[Wheel]` | `HoldTime` | `0.5` | With `QuickReplay`, how long (in seconds, 0.15 to 1.5) to hold the key before the wheel opens |
+| `[Wheel]` | `SlicesPerPage` | `12` | Maximum emotes per wheel page (4 to 12). Updating from 1.2 or older: your file still says 10, because BepInEx keeps existing values; set it to 12 to see all 12 emotes on one page |
+| `[Wheel]` | `HideCoopEmotes` | `WhenNoPartner` | The duo emotes show in the wheel only when another player with CU Emotes is in your game. `WithoutTogether` = hidden only without Casualties Together. `Never` = always shown |
 | `[Duo]` | `AcceptKey` | `U` | Backup key to accept a duo emote offer |
 | `[Keys]` | `DirectKeys` | `true` | Allow direct keys for emotes |
 | `[Gameplay]` | `SitRest` | `true` | Once sitting, stamina recovers twice as fast (in co-op, the host's setting applies to everyone). On by default: set it to `false` to turn it off |
 | `[Gameplay]` | `NoAutoSit` | `false` | Your character no longer sits down by itself after 12 s without moving (the Sit down emote still works) |
+| `[Gameplay]` | `EffectMessages` | `true` | `false` hides the small messages of Shake off and Sit down ("You feel drier"…); refusal messages are still shown |
+| `[Debug]` | `VerboseLog` | `false` | `true` writes more details in `BepInEx\LogOutput.log`; turn it on to report a bug |
 | `[Keys]` | one key per emote | `None` | Optional direct key, for example `saluer = J` |
 
-Emote names in the `[Keys]` section: `saluer` (Wave), `pouce` (Thumbs up), `haussement` (Shrug), `applaudir` (Clap), `danse` (Dance), `caresser` (Head pat), `calin` (Hug), `tope` (High five), `asseoir` (Sit down), `ebrouer` (Shake off), `groove` (Groove).
+Emote names in the `[Keys]` section: `saluer` (Wave), `pouce` (Thumbs up), `haussement` (Shrug), `applaudir` (Clap), `danse` (Dance), `caresser` (Head pat), `calin` (Hug), `tope` (High five), `asseoir` (Sit down), `ebrouer` (Shake off), `groove` (Groove), `tailwag` (Tail wag).
 
-The `[Debug]` and `[Network]` sections are development tools: leave them as they are.
+Apart from `VerboseLog` and `HotReload`, the `[Debug]` and `[Network]` sections are development tools (their description starts with "(Developer)"): leave them as they are.
 
 ## Optional: creating an emote
 
 Not needed to play. Copy one of the files in `emotes\`, give it a new `id`, and change it. Main fields:
 
 - `id`: unique name (also used in the `[Keys]` section).
-- `nom`: displayed name, either one text or one per language: `{ "EN": "Wave", "fr-FR": "Saluer", "zh-CN": "挥手" }`.
+- `nom`: displayed name, either one text or one per language: `{ "EN": "Wave", "fr-FR": "Saluer de la main", "zh-CN": "挥手" }`.
 - `duree`: length in seconds. `boucle`: `true` for a looping emote.
 - `type`: `solo` (default) or `a_deux` (duo emote, offered to a nearby player).
 - `ordre`: position in the wheel. `icone`: optional 24×24 PNG next to the JSON.
 - `chaines`: the moving body parts (for example `UpArmF > DownArmF > HandF`) with key frames `[time, angle]`.
 - `phrases` (optional): lines said at random when the emote starts, per language: `{ "EN": ["Hi!", ""], "fr-FR": ["Salut !", ""] }` (`""` = nothing).
+- New in 1.4 (format 1.1): the `Tail` segment animates the tail, `sons` plays sounds (`[{ "t": 0.1, "son": "bark" }]`), `"yeuxFermes": true` closes the eyes. See `tailwag.json` and [docs/FORMAT.md](docs/FORMAT.md). CU Emotes 1.3 still loads these files, without the tail and the sounds.
 
 **In co-op, both players need the same JSON file.** If the other player does not have it, they simply do not see your emote; there is no error.
 
@@ -199,7 +208,7 @@ You can share your emotes as a separate mod (an **emote pack**): a zip that only
 ## Optional: tweaking an emote
 
 Emotes are JSON files in `BepInEx\plugins\CUEmotes\emotes\`. The angles are in `cles` (key frames `[time, angle]`). To change the length, change `duree` **and** shift the key times (`cles`, `enveloppe`): they are what moves the body.
-To see your changes without restarting the game, set `HotReload = true` in the `[Debug]` section of the settings (the only `[Debug]` key meant for you), then press **F5** in game.
+To see your changes without restarting the game, set `HotReload = true` in the `[Debug]` section of the settings (with `VerboseLog`, the only `[Debug]` keys meant for you), then press **F5** in game.
 In co-op, the other player needs the same modified file.
 
 ## Credits
@@ -207,6 +216,7 @@ In co-op, the other player needs the same modified file.
 - **CUCoreLib** by jimmyking9999999 (LGPL-3.0): required, not included. https://github.com/jimmyking9999999/CUCoreLib
 - **Casualties Together** by creaturefeaturelarry (LGPL-2.1): co-op mod, not included; CU Emotes contains none of its code. https://github.com/creaturefeaturelarry/casualties-together
 - **CCLScavTemplate** by jimmyking9999999: the project template this mod was started from.
+- Thanks to **vorpalvoid** for the suggestions and bug reports!
 - **BepInEx** and **HarmonyX**.
 
 ## About AI
