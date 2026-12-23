@@ -92,9 +92,9 @@ namespace CUEmotes
             float portee = EmotePlayer.MesurerBras(offreur, def, out _, out float p) ? p : 1.5f;
             float dx = Mathf.Abs(Centre(cible).x - Centre(offreur).x);
             float dy = Mathf.Abs(Centre(cible).y - Centre(offreur).y);
-            if (dx > portee + MarcheMax) { Plugin.Logger.LogInfo($"Distance: {dx:F1} units, maximum {portee + MarcheMax:F1}"); return "move_closer"; }
+            if (dx > portee + MarcheMax) { Plugin.Detail($"Distance: {dx:F1} units, maximum {portee + MarcheMax:F1}"); return "move_closer"; }
             float hMax = HauteurMaxDe(def);
-            if (dy > hMax) { Plugin.Logger.LogInfo($"Distance: heights too different ({dy:F1} units, maximum {hMax:F1})"); return "move_closer"; }
+            if (dy > hMax) { Plugin.Detail($"Distance: heights too different ({dy:F1} units, maximum {hMax:F1})"); return "move_closer"; }
             return null;
         }
 
@@ -110,7 +110,7 @@ namespace CUEmotes
             // qui se place, bras levé (pose d'attente), puis le mannequin lève et tape en décalé.
             if (mannequin && def.Attente != null) EmotePlayer.Demarrer(offreur, def.Attente, locale: true, origine: "offer pose (mannequin)");
             if (def.Partenaire != null && offreur != null && cible != null) _marche.Sens = SensEntre(offreur, cible);
-            Plugin.Logger.LogInfo($"Two-player emote {def.Id} #{numero}: offerer moving into position towards player {accepteur} (distance {Vector2.Distance(Centre(offreur), Centre(cible)):F1} units)");
+            Plugin.Detail($"Two-player emote {def.Id} #{numero}: offerer moving into position towards player {accepteur} (distance {Vector2.Distance(Centre(offreur), Centre(cible)):F1} units)");
         }
 
         // Chez l'accepteur (« accepteurMarche », tope-là) : c'est nous qui allons nous placer devant l'offreur.
@@ -118,14 +118,14 @@ namespace CUEmotes
         {
             _marche = new Marche { Offreur = moi, Cible = offreur, Accepteur = idOffreur, Def = def, Numero = numero, Debut = Time.time, MarcheurAccepteur = true, DefMarcheur = def.Partenaire, DefBut = def };
             if (moi != null && offreur != null) _marche.Sens = SensEntre(moi, offreur);
-            Plugin.Logger.LogInfo($"Two-player emote {def.Id} #{numero}: we accepted, moving into position in front of player {idOffreur} (distance {Vector2.Distance(Centre(moi), Centre(offreur)):F1} units)");
+            Plugin.Detail($"Two-player emote {def.Id} #{numero}: we accepted, moving into position in front of player {idOffreur} (distance {Vector2.Distance(Centre(moi), Centre(offreur)):F1} units)");
         }
 
         // Chez l'offreur (« accepteurMarche ») : l'accepteur vient se placer ; on l'attend tourné vers lui, bras levé.
         public static void AttendreVenue(Body offreur, Body accepteur, uint idAccepteur, EmoteDefinition def)
         {
             _attente = new Attente { IdOffreur = EmoteNet.IdLocal(), Offreur = accepteur, Fin = Time.time + DureeMarcheMax + 2.5f, CoteOffreur = true, IdAutre = idAccepteur, Def = def };
-            Plugin.Logger.LogInfo($"Two-player emote {def.Id}: offer taken by player {idAccepteur}, they are coming into position (moving cancels)");
+            Plugin.Detail($"Two-player emote {def.Id}: offer taken by player {idAccepteur}, they are coming into position (moving cancels)");
         }
 
         // L'offreur (nous) attend-il encore cet accepteur ?
@@ -140,7 +140,7 @@ namespace CUEmotes
             Body moi = PlayerCamera.main != null ? PlayerCamera.main.body : null;
             if (moi != null && a.Def != null && a.Def.Attente != null && EmotePlayer.Courante(moi) == a.Def.Attente)
                 EmotePlayer.Arreter(moi, "waiting ended (" + raison + ")");
-            Plugin.Logger.LogInfo($"Two-player emote {a.Def?.Id}: we stop waiting for player {a.IdAutre} — {raison}");
+            Plugin.Detail($"Two-player emote {a.Def?.Id}: we stop waiting for player {a.IdAutre} — {raison}");
             if (prevenir) EmoteNet.EnvoyerAuxPairsDuo(CanalRompre, new JObject { ["id"] = EmoteNet.IdLocal(), ["offreur"] = EmoteNet.IdLocal(), ["raison"] = raison });
         }
 
@@ -255,7 +255,7 @@ namespace CUEmotes
                     if (immobile || Time.time - m.PlaceDepuis > 0.6f)
                     {
                         _marche = null;
-                        Plugin.Logger.LogInfo($"Two-player emote {m.Def.Id} #{m.Numero}: offerer in position after {Time.time - m.Debut:F2} s (target point {distance:F2} units from the shoulder: {avance:F2} ahead [allowed {avanceMin:F2} to {avanceMax:F2}], {dy:F2} in height; arm length {portee:F2}; heads {Mathf.Abs(Centre(m.Cible).x - Centre(m.Offreur).x):F2} units apart for {ecartVoulu:F2} wanted{(brasTropCourt ? " (arm too short for this gap)" : "")}; target head width {LargeurTete(m.Cible):F2}; speed {vitesse:F1}{EcartsCalin(m.Offreur, m.Cible, m.Def)})");
+                        Plugin.Detail($"Two-player emote {m.Def.Id} #{m.Numero}: offerer in position after {Time.time - m.Debut:F2} s (target point {distance:F2} units from the shoulder: {avance:F2} ahead [allowed {avanceMin:F2} to {avanceMax:F2}], {dy:F2} in height; arm length {portee:F2}; heads {Mathf.Abs(Centre(m.Cible).x - Centre(m.Offreur).x):F2} units apart for {ecartVoulu:F2} wanted{(brasTropCourt ? " (arm too short for this gap)" : "")}; target head width {LargeurTete(m.Cible):F2}; speed {vitesse:F1}{EcartsCalin(m.Offreur, m.Cible, m.Def)})");
                         if (m.MarcheurAccepteur) EmoteOffre.PartirAccepteur(m.Offreur, m.Cible, m.Accepteur, m.Def, m.Numero);
                         else EmoteOffre.Partir(m.Offreur, m.Cible, m.Accepteur, m.Def, m.Numero);
                     }
@@ -265,7 +265,7 @@ namespace CUEmotes
 
             _marche = null;
             if (m.Offreur != null) m.Offreur.moveDir = Vector2.zero;
-            Plugin.Logger.LogInfo($"Two-player emote {m.Def.Id} #{m.Numero}: abandoned while getting into position — {echec}");
+            Plugin.Detail($"Two-player emote {m.Def.Id} #{m.Numero}: abandoned while getting into position — {echec}");
             if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_cancelled"));
             if (m.Def.Attente != null && m.Offreur != null && EmotePlayer.Courante(m.Offreur) == m.Def.Attente)
                 EmotePlayer.Arreter(m.Offreur, "positioning abandoned");   // mannequin : la pose d'attente du joueur
@@ -284,12 +284,12 @@ namespace CUEmotes
         {
             if (!EmotePlayer.Demarrer(offreur, def, locale: offreurLocal, origine: origine))
             {
-                Plugin.Logger.LogInfo($"Two-player emote {def.Id}: the gesture could not start on '{(offreur != null ? offreur.name : "?")}'");
+                Plugin.Detail($"Two-player emote {def.Id}: the gesture could not start on '{(offreur != null ? offreur.name : "?")}'");
                 return false;
             }
             if (cible == null)
             {
-                Plugin.Logger.LogInfo($"Two-player emote {def.Id}: no displayed character for the target (player {idCible}), gesture played without aiming");
+                Plugin.Detail($"Two-player emote {def.Id}: no displayed character for the target (player {idCible}), gesture played without aiming");
                 return true;
             }
             // Câlin : côtés figés dès le départ (mesurés sur les torses, voir SensEntre), pour le dos visé et les demi-tours.
@@ -305,7 +305,7 @@ namespace CUEmotes
                 bool cibleLocaleIci = !offreurLocal && cible == local;
                 if (!EmotePlayer.Demarrer(cible, def.Partenaire, locale: cibleLocaleIci, origine: origine + ", partner role"))
                 {
-                    Plugin.Logger.LogInfo($"Two-player emote {def.Id}: the partner gesture could not start on '{cible.name}', pair cancelled");
+                    Plugin.Detail($"Two-player emote {def.Id}: the partner gesture could not start on '{cible.name}', pair cancelled");
                     EmotePlayer.Arreter(offreur, "partner gesture impossible", notifier: offreurLocal);
                     if (cibleLocaleIci) EmoteNet.EnvoyerAuxPairsDuo(CanalRompre, new JObject { ["id"] = idCible, ["offreur"] = idOffreur, ["raison"] = "unable" });
                     return false;
@@ -320,7 +320,7 @@ namespace CUEmotes
                 Offreur = offreur, Cible = cible, IdOffreur = idOffreur, IdCible = idCible, Def = def,
                 OffreurLocal = offreurLocal, CibleLocale = !offreurLocal && cible == local, Sens = sens,
             });
-            Plugin.Logger.LogInfo($"Two-player emote {def.Id}: '{offreur.name}' (player {idOffreur}) pets '{cible.name}' (player {idCible}), at {Vector2.Distance(Centre(offreur), Centre(cible)):F1} units{(sens != 0f ? (sens > 0f ? ", sides fixed: target on the right" : ", sides fixed: target on the left") : "")}{EcartsCalin(offreur, cible, def)}");
+            Plugin.Detail($"Two-player emote {def.Id}: '{offreur.name}' (player {idOffreur}) pets '{cible.name}' (player {idCible}), at {Vector2.Distance(Centre(offreur), Centre(cible)):F1} units{(sens != 0f ? (sens > 0f ? ", sides fixed: target on the right" : ", sides fixed: target on the left") : "")}{EcartsCalin(offreur, cible, def)}");
             return true;
         }
 
@@ -339,7 +339,7 @@ namespace CUEmotes
                 if (EmotePlayer.Relever(b) && !p.ReleveEcrit)
                 {
                     p.ReleveEcrit = true;
-                    Plugin.Logger.LogInfo($"Two-player emote {p.Def.Id}: target '{b.name}' was sitting, stood up");
+                    Plugin.Detail($"Two-player emote {p.Def.Id}: target '{b.name}' was sitting, stood up");
                 }
                 return;
             }
@@ -364,7 +364,7 @@ namespace CUEmotes
             if (c > 0.001f && Time.time - p.DernierJournalAccroupi > 1f)
             {
                 p.DernierJournalAccroupi = Time.time;
-                Plugin.Logger.LogInfo($"Two-player emote {p.Def.Id}: '{b.name}' ({(estOffreur ? "offerer" : "target")}) crouches {c:F2} (shoulders {ecart:+0.00;-0.00} units from the partner's)");
+                Plugin.Detail($"Two-player emote {p.Def.Id}: '{b.name}' ({(estOffreur ? "offerer" : "target")}) crouches {c:F2} (shoulders {ecart:+0.00;-0.00} units from the partner's)");
             }
         }
 
@@ -386,7 +386,7 @@ namespace CUEmotes
                     {
                         ArreterPaire(p, "pair ended");
                         _paires.RemoveAt(i);
-                        Plugin.Logger.LogInfo($"Two-player emote {p.Def.Id}: pair ended (player {p.IdOffreur} with player {p.IdCible})");
+                        Plugin.Detail($"Two-player emote {p.Def.Id}: pair ended (player {p.IdOffreur} with player {p.IdCible})");
                         continue;
                     }
                     // Le personnage du joueur local reste tourné vers son partenaire pendant tout le geste.
@@ -424,7 +424,7 @@ namespace CUEmotes
                         else if (!local.conscious) fin = "unconscious";
                         if (fin != null)
                         {
-                            Plugin.Logger.LogInfo($"Two-player emote {p.Def.Id}: interrupted by the target (local player) — {fin}");
+                            Plugin.Detail($"Two-player emote {p.Def.Id}: interrupted by the target (local player) — {fin}");
                             EmoteNet.EnvoyerAuxPairsDuo(CanalRompre, new JObject { ["id"] = p.IdCible, ["offreur"] = p.IdOffreur, ["raison"] = fin });
                             EmotePlayer.Arreter(p.Offreur, "pair interrupted: " + fin, notifier: false);
                             // Câlin : notre propre geste s'arrête sans « stop » en plus (« rompre » suffit aux autres).
@@ -450,7 +450,7 @@ namespace CUEmotes
                 uint cible = payload.Value<uint?>("id") ?? 0u;
                 uint offreur = payload.Value<uint?>("offreur") ?? 0u;
                 string raison = payload.Value<string>("raison") ?? "?";
-                Plugin.Logger.LogInfo($"Network: received {CanalRompre} from player {cible}, gesture of player {offreur} ({raison}), {EmoteNet.Ecoule(payload)}");
+                Plugin.Detail($"Network: received {CanalRompre} from player {cible}, gesture of player {offreur} ({raison}), {EmoteNet.Ecoule(payload)}");
                 if (EmoteNet.SessionActive && cible == EmoteNet.IdLocal()) return;   // notre propre message
                 // Tope-là : nous (l'accepteur) venions nous placer devant cet offreur, qui a renoncé.
                 if (_marche != null && _marche.MarcheurAccepteur && _marche.Accepteur == cible)
@@ -458,7 +458,7 @@ namespace CUEmotes
                     Marche m = _marche;
                     _marche = null;
                     if (m.Offreur != null) m.Offreur.moveDir = Vector2.zero;
-                    Plugin.Logger.LogInfo($"Two-player emote {m.Def.Id} #{m.Numero}: positioning stopped, player {cible} no longer waits — {raison}");
+                    Plugin.Detail($"Two-player emote {m.Def.Id} #{m.Numero}: positioning stopped, player {cible} no longer waits — {raison}");
                     if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_cancelled"));
                     return;
                 }
@@ -477,7 +477,7 @@ namespace CUEmotes
                     Marche m = _marche;
                     _marche = null;
                     if (m.Offreur != null) m.Offreur.moveDir = Vector2.zero;
-                    Plugin.Logger.LogInfo($"Two-player emote {m.Def.Id} #{m.Numero}: positioning stopped, player {cible} took back control — {raison}");
+                    Plugin.Detail($"Two-player emote {m.Def.Id} #{m.Numero}: positioning stopped, player {cible} took back control — {raison}");
                     if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_cancelled"));
                     return;
                 }
@@ -492,7 +492,7 @@ namespace CUEmotes
                     if (p.OffreurLocal && PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_interrupted", Textes.Autre(raison)));
                     return;
                 }
-                Plugin.Logger.LogInfo($"Network: no gesture of player {offreur} with player {cible} to stop here");
+                Plugin.Detail($"Network: no gesture of player {offreur} with player {cible} to stop here");
             }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Network: unreadable break message ({ex.Message})"); }
         }
@@ -553,7 +553,7 @@ namespace CUEmotes
             string nom = corpsOffreur != null ? corpsOffreur.name : "";
             if (nom.StartsWith("Body_")) nom = nom.Substring(5);
             if (nom == "") nom = Textes.T("player_n", idOffreur);
-            Plugin.Logger.LogInfo($"Two-player emote: acceptance taken by player {idOffreur}, they are coming into position (moving cancels)");
+            Plugin.Detail($"Two-player emote: acceptance taken by player {idOffreur}, they are coming into position (moving cancels)");
             if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("accepted_coming", nom));
         }
 
@@ -595,7 +595,7 @@ namespace CUEmotes
             }
             uint offreur = _attente.IdOffreur;
             _attente = null;
-            Plugin.Logger.LogInfo($"Two-player emote: cancelled before the gesture by the local player ({raison}), player {offreur} notified");
+            Plugin.Detail($"Two-player emote: cancelled before the gesture by the local player ({raison}), player {offreur} notified");
             EmoteNet.EnvoyerAuxPairsDuo(CanalRompre, new JObject { ["id"] = EmoteNet.IdLocal(), ["offreur"] = offreur, ["raison"] = raison });
             if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("duo_cancelled"));
         }
@@ -612,7 +612,7 @@ namespace CUEmotes
             string refus = EmotePlayer.RaisonRefus(joueur, def, out string detail);
             if (refus != null)
             {
-                Plugin.Logger.LogInfo($"Solo test {def.Id}: refused — {refus} | {detail}");
+                Plugin.Detail($"Solo test {def.Id}: refused — {refus} | {detail}");
                 if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("cant_emote", Textes.Raison(refus)));
                 return true;
             }
@@ -823,7 +823,7 @@ namespace CUEmotes
                     _contactsCoupes.Add(new KeyValuePair<Collider2D, Collider2D>(ca, cb));
                 }
             _contactA = a; _contactB = b;
-            Plugin.Logger.LogInfo($"Mannequin: contact between the two characters disabled ({_contactsCoupes.Count} collider pair(s))");
+            Plugin.Detail($"Mannequin: contact between the two characters disabled ({_contactsCoupes.Count} collider pair(s))");
         }
 
         private static void RetablirContact()
@@ -834,7 +834,7 @@ namespace CUEmotes
                 if (kv.Key != null && kv.Value != null) { Physics2D.IgnoreCollision(kv.Key, kv.Value, false); n++; }
             _contactsCoupes.Clear();
             _contactA = _contactB = null;
-            Plugin.Logger.LogInfo($"Mannequin: contact between the two characters restored ({n} collider pair(s))");
+            Plugin.Detail($"Mannequin: contact between the two characters restored ({n} collider pair(s))");
         }
 
         // Rétablit le contact quand plus rien n'engage les deux personnages (marche abandonnée ou geste fini).

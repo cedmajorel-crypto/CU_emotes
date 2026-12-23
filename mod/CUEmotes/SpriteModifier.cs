@@ -60,7 +60,7 @@ namespace CUEmotes
                             Taille = specJson.Auto.Taille,
                         },
                     };
-                    Plugin.Logger.LogInfo($"Sprite {spec.Segment}: modification shifted by ({d[0]:0.#};{d[1]:0.#}) px for the fallback limb");
+                    Plugin.Detail($"Sprite {spec.Segment}: modification shifted by ({d[0]:0.#};{d[1]:0.#}) px for the fallback limb");
                 }
                 if (!membres.TryGetValue(spec.Segment, out Limb limb) || limb == null)
                 {
@@ -72,18 +72,18 @@ namespace CUEmotes
                 if (Compat.EstProthese(limb))
                 {
                     // Le shader plaque une texture de prothèse sur les coordonnées du sprite d'origine : on ne touche pas.
-                    Plugin.Logger.LogInfo($"Sprite {spec.Segment}: prosthetic, sprite left as is");
+                    Plugin.Detail($"Sprite {spec.Segment}: prosthetic, sprite left as is");
                     continue;
                 }
                 if (limb.dismembered)
                 {
-                    Plugin.Logger.LogInfo($"Sprite {spec.Segment}: limb missing, nothing to modify");
+                    Plugin.Detail($"Sprite {spec.Segment}: limb missing, nothing to modify");
                     continue;
                 }
                 if (EmotePlayer.MainTientObjet(limb))
                 {
                     // Un objet est dans cette main : on ne dessine pas le pouce par-dessus, le geste du bras suffit.
-                    Plugin.Logger.LogInfo($"Sprite {spec.Segment} ({limb.name}): the hand is holding an item, sprite left as is");
+                    Plugin.Detail($"Sprite {spec.Segment} ({limb.name}): the hand is holding an item, sprite left as is");
                     continue;
                 }
                 if (!MainAttendue(sr.sprite, out string trouve, out string attendu))
@@ -97,7 +97,7 @@ namespace CUEmotes
                 if (etat.Modifie == null) continue;
                 sr.sprite = etat.Modifie;
                 actifs.Add(etat);
-                Plugin.Logger.LogInfo($"Sprite of {limb.name} replaced: '{etat.Original.name}' {etat.Original.rect.width}×{etat.Original.rect.height} px → copy {etat.Modifie.rect.width}×{etat.Modifie.rect.height} px");
+                Plugin.Detail($"Sprite of {limb.name} replaced: '{etat.Original.name}' {etat.Original.rect.width}×{etat.Original.rect.height} px → copy {etat.Modifie.rect.width}×{etat.Modifie.rect.height} px");
             }
             return actifs;
         }
@@ -116,7 +116,7 @@ namespace CUEmotes
                 e.Abandonne = true;
                 string actuel = e.Sr.sprite != null ? e.Sr.sprite.name : "none";
                 string qui = e.Sr.sprite == e.Original ? "reset to the original" : $"replaced by '{actuel}'";
-                Plugin.Logger.LogInfo($"Sprite of {e.Limb.name} {qui} by something other than the mod during the emote: modified sprite dropped for this emote (the gesture continues)");
+                Plugin.Detail($"Sprite of {e.Limb.name} {qui} by something other than the mod during the emote: modified sprite dropped for this emote (the gesture continues)");
             }
         }
 
@@ -129,11 +129,11 @@ namespace CUEmotes
                 if (e.Abandonne)
                 {
                     // Le sprite en place n'est pas le nôtre : celui qui l'a posé en reste maître.
-                    Plugin.Logger.LogInfo($"Sprite of {e.Limb.name} left as is (dropped during the emote) — {raison}");
+                    Plugin.Detail($"Sprite of {e.Limb.name} left as is (dropped during the emote) — {raison}");
                     continue;
                 }
                 e.Sr.sprite = e.Original;
-                Plugin.Logger.LogInfo($"Sprite of {e.Limb.name} restored ('{e.Original.name}') — {raison}");
+                Plugin.Detail($"Sprite of {e.Limb.name} restored ('{e.Original.name}') — {raison}");
             }
             actifs.Clear();
         }
@@ -171,7 +171,7 @@ namespace CUEmotes
             _crees.Clear();
             _cache.Clear();
             _dernierCompteur.Clear();
-            if (n > 0) Plugin.Logger.LogInfo($"Modified sprite cache cleared ({n} object(s) released)");
+            if (n > 0) Plugin.Detail($"Modified sprite cache cleared ({n} object(s) released)");
         }
 
         // ------------------------------------------------------------------
@@ -185,7 +185,7 @@ namespace CUEmotes
             string cle = base_ + "|u" + compteur;
             if (_cache.TryGetValue(cle, out Sprite s) && s != null) return s;
             if (_dernierCompteur.TryGetValue(base_, out uint ancien) && ancien != compteur)
-                Plugin.Logger.LogInfo($"Sprite of {limb.name}: atlas '{original.texture?.name}' changed since the last copy (updateCount {ancien} → {compteur}), new copy built from the current pixels");
+                Plugin.Detail($"Sprite of {limb.name}: atlas '{original.texture?.name}' changed since the last copy (updateCount {ancien} → {compteur}), new copy built from the current pixels");
             try
             {
                 s = Fabriquer(original, spec, limb);
@@ -261,7 +261,7 @@ namespace CUEmotes
             sprite.name = original.name + "_CUEmotes";
             _crees.Add(sprite);
 
-            Plugin.Logger.LogInfo($"Copy of sprite '{original.name}' built: {wo}×{ho} → {W}×{H} px, pivot ({original.pivot.x};{original.pivot.y}) → ({pivotPx.x};{pivotPx.y}), {original.pixelsPerUnit} px/unit, block = {source} at ({px};{py}), color space {QualitySettings.activeColorSpace}, atlas {original.texture?.format}");
+            Plugin.Detail($"Copy of sprite '{original.name}' built: {wo}×{ho} → {W}×{H} px, pivot ({original.pivot.x};{original.pivot.y}) → ({pivotPx.x};{pivotPx.y}), {original.pixelsPerUnit} px/unit, block = {source} at ({px};{py}), color space {QualitySettings.activeColorSpace}, atlas {original.texture?.format}");
             Exporter(original, src, wo, ho, pixels, W, H);
             return sprite;
         }

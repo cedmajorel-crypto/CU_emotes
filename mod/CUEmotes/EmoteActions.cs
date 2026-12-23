@@ -81,7 +81,7 @@ namespace CUEmotes
             if (_dernier.TryGetValue(id, out float depart) && Time.time - depart < DureeEbrouement)
             {
                 // Corps distant déjà en train de s'ébrouer sur cette machine : pas de second ébrouement par-dessus.
-                Plugin.Logger.LogInfo($"Shake off on '{b.name}': already shaking on this machine ({Time.time - depart:F2} s), not started again");
+                Plugin.Detail($"Shake off on '{b.name}': already shaking on this machine ({Time.time - depart:F2} s), not started again");
                 return;
             }
             float avant = b.wetness;
@@ -97,12 +97,12 @@ namespace CUEmotes
             // Coût d'endurance seulement quand la secousse sèche ; message pour le joueur local (« plus sec » ou « presque sec »).
             float endurance = b.stamina;
             if (seche) b.stamina = Mathf.Max(0f, b.stamina - CoutEndurance);
-            if (locale && PlayerCamera.main != null && PlayerCamera.main.body == b)
+            if (locale && Plugin.MessagesEffets.Value && PlayerCamera.main != null && PlayerCamera.main.body == b)
                 PlayerCamera.main.DoAlert(Textes.T(seche ? "drier" : avant <= SeuilIcone ? "already_dry" : "almost_dry"));
 
             b.StartCoroutine("WaterShake");   // routine du jeu ; notée par le patch (Noter)
             b.wetShakeTime = 0f;              // l'ébrouement automatique ne repart pas juste derrière le nôtre
-            Plugin.Logger.LogInfo($"Shake off on '{b.name}' ({(locale ? "local" : "remote")}): wetness {avant:F1}, stamina {endurance:F1} → {b.stamina:F1} — " +
+            Plugin.Detail($"Shake off on '{b.name}' ({(locale ? "local" : "remote")}): wetness {avant:F1}, stamina {endurance:F1} → {b.stamina:F1} — " +
                 (seche ? $"above {SeuilSechage:F0}: dries by {montant:F1} (35 % above {SeuilSechage:F0}){(Network() ? " (only the host's values count in co-op)" : "")}"
                        : $"would dry less than {SechageMin:F1}: animation only, wetness and stamina kept, '{(avant <= SeuilIcone ? "already dry" : "almost dry")}' message"));
         }
@@ -157,7 +157,7 @@ namespace CUEmotes
             b.idleTime = InactiviteMasquee;
             // Déjà assis quand l'option s'applique (ex. annonce d'un joueur reçue après coup) : on le relève.
             if (EmotePlayer.Relever(b) && _relevesEcrits.Add(b.GetInstanceID()))
-                Plugin.Logger.LogInfo($"No auto-sit: character '{b.name}' was sitting, stood up");
+                Plugin.Detail($"No auto-sit: character '{b.name}' was sitting, stood up");
         }
 
         public static void RendreAssise(Body b)
@@ -203,15 +203,15 @@ namespace CUEmotes
             if (!assis)
             {
                 if (_gainJeuLocal > 0f)
-                    Plugin.Logger.LogInfo($"Sit rest: '{b.name}' stood up, stamina while seated: game +{_gainJeuLocal:F1}, sit rest +{_bonusLocal:F1} (now {b.stamina:F1})");
+                    Plugin.Detail($"Sit rest: '{b.name}' stood up, stamina while seated: game +{_gainJeuLocal:F1}, sit rest +{_bonusLocal:F1} (now {b.stamina:F1})");
                 _bonusLocal = _gainJeuLocal = 0f;
                 return;
             }
             _bonusLocal = _gainJeuLocal = 0f;
             bool actif = EmoteNet.Autorite ? ReposApplique : EmoteNet.HoteRepos;
             if (!actif) return;
-            Plugin.Logger.LogInfo($"Sit rest: '{b.name}' sat down, stamina recovery doubled while seated (stamina {b.stamina:F1})");
-            if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("sit_rest"));
+            Plugin.Detail($"Sit rest: '{b.name}' sat down, stamina recovery doubled while seated (stamina {b.stamina:F1})");
+            if (Plugin.MessagesEffets.Value && PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("sit_rest"));
         }
 
         // Fin de partie : plus rien à suivre.

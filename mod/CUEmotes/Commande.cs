@@ -17,6 +17,7 @@ namespace CUEmotes
         {
             if (joueur == null || def == null) return;
             _attente = null;   // une nouvelle demande remplace celle qui attendait
+            EmoteWheel.DerniereEmote = def.Id;   // appui court sur la touche de la roue ([Wheel] QuickReplay)
 
             // Mode de test « mannequin » ([Debug] TestDummy, seulement quand aucun autre joueur n'a le mod).
             if (Plugin.TestMannequin != null && Plugin.TestMannequin.Value && EmoteNet.NombrePairs == 0)
@@ -50,7 +51,7 @@ namespace CUEmotes
                 _attente = def;
                 _attenteCorps = joueur.GetInstanceID();
                 _attenteFin = Time.time + AttenteMax;
-                Plugin.Logger.LogInfo($"Emote {def.Id}: requested in the air, waiting for landing ({AttenteMax:F0} s max)");
+                Plugin.Detail($"Emote {def.Id}: requested in the air, waiting for landing ({AttenteMax:F0} s max)");
             }
             else
             {
@@ -73,7 +74,7 @@ namespace CUEmotes
             _attente = null;
             if (refus == null)
             {
-                Plugin.Logger.LogInfo($"Emote {def.Id}: landed, starting the pending emote");
+                Plugin.Detail($"Emote {def.Id}: landed, starting the pending emote");
                 EmoteNet.Declencher(joueur, def);
             }
             else
@@ -103,7 +104,7 @@ namespace CUEmotes
             }
             if (mannequin == null)
             {
-                Plugin.Logger.LogInfo($"Mannequin: no non-player character within {RayonMannequin:F0} units");
+                Plugin.Detail($"Mannequin: no non-player character within {RayonMannequin:F0} units");
                 if (PlayerCamera.main != null) PlayerCamera.main.DoAlert("Mannequin: no character nearby (console: spawncharacter 1 cursor)");
                 return;
             }
@@ -114,17 +115,17 @@ namespace CUEmotes
                 string loin = EmoteDuo.TropLoin(joueur, mannequin, def);
                 if (loin != null)
                 {
-                    Plugin.Logger.LogInfo($"Mannequin: {def.Id} on '{mannequin.name}' refused — {loin}");
+                    Plugin.Detail($"Mannequin: {def.Id} on '{mannequin.name}' refused — {loin}");
                     if (PlayerCamera.main != null) PlayerCamera.main.DoAlert("Mannequin: " + Textes.Raison(loin));
                     return;
                 }
-                Plugin.Logger.LogInfo($"Mannequin: {def.Id} by the player on '{mannequin.name}' (charType={mannequin.charType}, standing={mannequin.standing}, at {proche:F1} units)");
+                Plugin.Detail($"Mannequin: {def.Id} by the player on '{mannequin.name}' (charType={mannequin.charType}, standing={mannequin.standing}, at {proche:F1} units)");
                 EmoteDuo.Preparer(joueur, mannequin, 0u, def, 0, mannequin: true);
                 return;
             }
 
             if (EmotePlayer.Courante(mannequin) == def) { EmotePlayer.Arreter(mannequin, "re-selected (mannequin)", notifier: false); return; }
-            Plugin.Logger.LogInfo($"Mannequin: {def.Id} on '{mannequin.name}' (charType={mannequin.charType}, standing={mannequin.standing}, conscious={mannequin.conscious}, at {proche:F1} units)");
+            Plugin.Detail($"Mannequin: {def.Id} on '{mannequin.name}' (charType={mannequin.charType}, standing={mannequin.standing}, conscious={mannequin.conscious}, at {proche:F1} units)");
             if (!EmotePlayer.Demarrer(mannequin, def, locale: false, origine: "mannequin test") && PlayerCamera.main != null)
                 PlayerCamera.main.DoAlert("Mannequin: the emote could not start (see the log)");
         }
@@ -135,7 +136,7 @@ namespace CUEmotes
         private static void Refuser(Body joueur, EmoteDefinition def, string refus, string detail)
         {
             // Journal : raison + valeur exacte qui l'a déclenchée + contenu des emplacements (à rapporter en cas de doute).
-            Plugin.Logger.LogInfo($"Emote {def.Id}: refused — {refus} | {detail} | {EmotePlayer.DecrireEmplacements(joueur)}");
+            Plugin.Detail($"Emote {def.Id}: refused — {refus} | {detail} | {EmotePlayer.DecrireEmplacements(joueur)}");
             if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("cant_emote", Textes.Raison(refus))); // message du jeu en bas de l'écran (≈ 6 s)
         }
     }

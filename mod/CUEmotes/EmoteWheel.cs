@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -45,6 +46,14 @@ namespace CUEmotes
         private static int _page;
         private static int _visee = -1;             // index de la part visée dans la page, -1 = centre
 
+        // Appui court / appui long (1.4, [Wheel] QuickReplay et HoldTime, demande de vorpalvoid). La dernière emote demandée
+        // par le joueur (roue ou touche directe, Commande.Demander) est gardée par son id jusqu'à la fermeture du jeu.
+        // Pendant l'attente, le jeu n'est PAS bloqué (le personnage ne se fige pas à chaque appui) : seule la roue ouverte
+        // suspend les commandes, comme avant.
+        public static string DerniereEmote;          // id, null = aucune encore
+        private static float _appuiDebut = -1f;     // Time.unscaledTime de l'appui en attente, -1 = pas d'attente
+        private static int _frameAnnulationAppui = -10;   // Échap pendant l'attente : le menu pause ne s'ouvre pas cette image-là
+
         // Objets d'interface (détruits avec la scène, refabriqués au besoin)
         private static RectTransform _racine, _parts;
         private static TextMeshProUGUI _texteCentre;
@@ -55,6 +64,52 @@ namespace CUEmotes
         private static readonly List<EmoteDefinition> _emotesPage = new List<EmoteDefinition>();
         private static int _pageConstruite = -1, _nombreConstruit = -1;
 
+        // Emotes montrées par la roue (1.4) : toutes, sauf les emotes à deux selon [Wheel] HideCoopEmotes :
+        // WithoutTogether = Casualties Together absent ; WhenNoPartner = aucun autre joueur connu capable d'une emote à deux
+        // (pas de Together, pas de session, hôte seul...). Recalculée à chaque ouverture : un ami qui arrive les fait apparaître
+        // dès que son « hello » est reçu. Un ami parti ne les cache pas avant le retour au menu (non géré en 1.4).
+        private static readonly List<EmoteDefinition> _emotesRoue = new List<EmoteDefinition>();
+        private static string _cacheSignale;   // dernière raison écrite au journal (une ligne à chaque changement)
+
+        // Raison pour laquelle les emotes à deux sont cachées, ou null si elles sont montrées.
+        private static string RaisonCacherCoop()
+        {
+            // Les tests en solo des emotes à deux en ont besoin.
+            if (Plugin.TestMannequin.Value || Plugin.TestCaresse.Value || Plugin.ModeBoucle.Value) return null;
+            switch (Plugin.CacherEmotesCoop.Value)
+            {
+                case Plugin.CacherCoop.WithoutTogether:
+                    return Plugin.TogetherPresent ? null : "Casualties: Together not loaded";
+                case Plugin.CacherCoop.WhenNoPartner:
+                    if (!Plugin.TogetherPresent) return "Casualties: Together not loaded";
+                    return EmoteNet.NombrePartenairesDuo > 0 ? null : "no other player with CU Emotes in this game";
+                default:
+                    return null;
+            }
+        }
+
+        private static void PreparerListe()
+        {
+            string raison = RaisonCacherCoop();
+            bool cacher = raison != null;
+            var liste = new List<EmoteDefinition>();
+            foreach (EmoteDefinition d in EmoteLibrary.Emotes)
+                if (!(cacher && d.ADeux)) liste.Add(d);
+            if (!liste.SequenceEqual(_emotesRoue)) { _pageConstruite = -1; _nombreConstruit = -1; }   // contenu changé : reconstruire
+            _emotesRoue.Clear();
+            _emotesRoue.AddRange(liste);
+            string etat = cacher ? raison : "shown";
+            if (etat != _cacheSignale)
+            {
+                bool premier = _cacheSignale == null;
+                _cacheSignale = etat;
+                if (cacher)
+                    Plugin.Logger.LogInfo($"Wheel: {raison}, {EmoteLibrary.Emotes.Count - liste.Count} two-player emote(s) hidden (setting [Wheel] HideCoopEmotes = {Plugin.CacherEmotesCoop.Value})");
+                else if (!premier)
+                    Plugin.Logger.LogInfo($"Wheel: two-player emotes shown again ({EmoteNet.NombrePartenairesDuo} player(s) able to do them, setting [Wheel] HideCoopEmotes = {Plugin.CacherEmotesCoop.Value})");
+            }
+        }
+
         // Textures des parts, gardées d'une partie à l'autre (clé : nombre de parts × 100 + index).
         private static readonly Dictionary<int, Sprite[]> _spritesParts = new Dictionary<int, Sprite[]>();
 
@@ -64,6 +119,9 @@ namespace CUEmotes
         public static void Rafraichir() { _pageConstruite = -1; }
         // Les entrées du jeu restent suspendues une image de plus après la fermeture (sécurité).
         private static bool BloqueEntrees => Ouverte || Time.frameCount <= _frameFermeture + 1;
+        private static bool EchapPendantAttente =>
+            (_appuiDebut >= 0f || Time.frameCount <= _frameAnnulationAppui + 1)
+            && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyBinds.GetBind("pause")));
 
         // ------------------------------------------------------------------
         // Blocage des entrées du jeu pendant que la roue est ouverte
@@ -88,6 +146,7 @@ namespace CUEmotes
         // Renvoyer false = la fonction du jeu n'est pas exécutée pour cette image.
         private static bool AvantHandleInput(PlayerCamera __instance)
         {
+            if (EchapPendantAttente) return false;   // Échap annule l'appui en attente, sans ouvrir le menu pause
             // Emote à deux : pendant le placement et le geste, le mod tient les commandes du joueur (marche, regard).
             if (!BloqueEntrees) return !EmoteDuo.ControlerEntrees(__instance);
             if (__instance.body != null) __instance.body.moveDir = Vector2.zero;   // le personnage s'arrête de marcher
@@ -113,7 +172,13 @@ namespace CUEmotes
                 {
                     AnimerFermeture();
                     if (_attendreRelachement) { if (!Input.GetKey(touche)) _attendreRelachement = false; return; }
-                    if (Input.GetKeyDown(touche)) Ouvrir(joueur);
+                    if (_appuiDebut >= 0f) { AttendreAppui(joueur, touche); return; }
+                    if (Input.GetKeyDown(touche))
+                    {
+                        EmoteDefinition derniere = Plugin.RejouerDerniere.Value ? DerniereRejouable() : null;
+                        if (derniere == null) Ouvrir(joueur);   // réglage coupé, ou pas encore de dernière emote : comme avant
+                        else _appuiDebut = Time.unscaledTime;
+                    }
                     return;
                 }
 
@@ -155,17 +220,61 @@ namespace CUEmotes
             }
         }
 
+        // Touche de la roue enfoncée avec QuickReplay : relâchée avant HoldTime = dernière emote ; tenue = la roue s'ouvre.
+        private static void AttendreAppui(Body joueur, KeyCode touche)
+        {
+            PlayerCamera cam = PlayerCamera.main;
+            string annule = null;
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyBinds.GetBind("pause"))) annule = "Esc";
+            else if (!joueur.conscious) annule = "character unconscious";
+            else if (cam != null && cam.radialOpen) annule = "inventory open";
+            if (annule != null)
+            {
+                _appuiDebut = -1f;
+                _frameAnnulationAppui = Time.frameCount;
+                _attendreRelachement = true;
+                Plugin.Detail($"Wheel key: press cancelled ({annule}), nothing played");
+                return;
+            }
+            float tenu = Time.unscaledTime - _appuiDebut;
+            if (!Input.GetKey(touche))
+            {
+                _appuiDebut = -1f;
+                EmoteDefinition derniere = DerniereRejouable();
+                if (derniere == null) { Ouvrir(joueur); return; }
+                Plugin.Detail($"Wheel key: short press ({tenu:F2} s), quick replay of {derniere.Id}");
+                Commande.Demander(joueur, derniere, "wheel key pressed again (quick replay)");
+                return;
+            }
+            if (tenu >= Plugin.DelaiAppui.Value)
+            {
+                _appuiDebut = -1f;
+                Ouvrir(joueur);
+            }
+        }
+
+        // Dernière emote, si elle existe encore (rechargement à chaud) et si la roue la montrerait (emote à deux cachée par
+        // HideCoopEmotes : null, la roue s'ouvre à la place).
+        private static EmoteDefinition DerniereRejouable()
+        {
+            if (DerniereEmote == null) return null;
+            EmoteDefinition def = EmoteLibrary.Emotes.Find(e => e.Id == DerniereEmote);
+            if (def == null || (def.ADeux && RaisonCacherCoop() != null)) return null;
+            return def;
+        }
+
         private static void Ouvrir(Body joueur)
         {
             PlayerCamera cam = PlayerCamera.main;
             string refus = null;
-            if (EmoteLibrary.Emotes.Count == 0) refus = "no emote loaded";
+            PreparerListe();
+            if (_emotesRoue.Count == 0) refus = EmoteLibrary.Emotes.Count == 0 ? "no emote loaded" : "no emote to show";
             else if (cam == null || cam.radialMenu == null) refus = "game UI unavailable";
             else if (!joueur.conscious) refus = "character unconscious";
             else if (cam.radialOpen) refus = "inventory open";
             else if (cam.dragItem != null) refus = "item being dragged with the mouse";
             else if (MinigameBase.main != null && MinigameBase.main.currentMinigame) refus = "minigame in progress";
-            if (refus != null) { Plugin.Logger.LogInfo($"Wheel: not opened ({refus})"); return; }
+            if (refus != null) { Plugin.Detail($"Wheel: not opened ({refus})"); return; }
 
             _page = Mathf.Clamp(_page, 0, NombrePages() - 1);
             _visee = -1;
@@ -174,7 +283,7 @@ namespace CUEmotes
             _racine.gameObject.SetActive(true);
             _racine.localScale = Vector3.one * 0.01f;   // grossit ensuite, comme la roue du jeu
             Placer(cam);
-            Plugin.Logger.LogInfo($"Wheel: opened ({EmoteLibrary.Emotes.Count} emote(s), page {_page + 1}/{NombrePages()}, {_emotesPage.Count} slice(s))");
+            Plugin.Detail($"Wheel: opened ({_emotesRoue.Count} emote(s), page {_page + 1}/{NombrePages()}, {_emotesPage.Count} slice(s))");
         }
 
         public static void Fermer(string raison)
@@ -182,7 +291,7 @@ namespace CUEmotes
             if (_etat == Etat.Fermee) return;
             _etat = Etat.Fermee;
             _frameFermeture = Time.frameCount;
-            Plugin.Logger.LogInfo($"Wheel: closed — {raison}");
+            Plugin.Detail($"Wheel: closed — {raison}");
         }
 
         // Fin de partie : l'interface a été détruite avec la scène.
@@ -190,6 +299,7 @@ namespace CUEmotes
         {
             _etat = Etat.Fermee;
             _attendreRelachement = false;
+            _appuiDebut = -1f;   // la dernière emote, elle, est gardée d'une partie à l'autre
             _racine = null; _parts = null; _texteCentre = null; _modeleNom = null;
             _policeVerifiee = false;   // la langue a pu changer (le jeu recharge la scène)
             _fonds.Clear(); _contours.Clear(); _emotesPage.Clear();
@@ -199,7 +309,7 @@ namespace CUEmotes
         private static int NombrePages()
         {
             int parPage = Mathf.Clamp(Plugin.RoueParPage.Value, 4, 12);
-            return Mathf.Max(1, (EmoteLibrary.Emotes.Count + parPage - 1) / parPage);
+            return Mathf.Max(1, (_emotesRoue.Count + parPage - 1) / parPage);
         }
 
         // Rétrécit puis cache la roue (même mouvement que la roue du jeu).
@@ -250,7 +360,7 @@ namespace CUEmotes
             // Emotes de la page courante.
             int parPage = Mathf.Clamp(Plugin.RoueParPage.Value, 4, 12);
             int debut = _page * parPage;
-            int n = Mathf.Min(parPage, EmoteLibrary.Emotes.Count - debut);
+            int n = Mathf.Min(parPage, _emotesRoue.Count - debut);
             if (_pageConstruite == _page && _nombreConstruit == n) return;
             _pageConstruite = _page;
             _nombreConstruit = n;
@@ -265,7 +375,7 @@ namespace CUEmotes
             float pas = 360f / n;
             for (int i = 0; i < n; i++)
             {
-                EmoteDefinition def = EmoteLibrary.Emotes[debut + i];
+                EmoteDefinition def = _emotesRoue[debut + i];
                 _emotesPage.Add(def);
 
                 // Fond puis contour : deux images superposées, teintées séparément (survol, emote en cours).

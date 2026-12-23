@@ -49,6 +49,12 @@ namespace CUEmotes
         public static bool ModeBoucle => Plugin.ModeBoucle != null && Plugin.ModeBoucle.Value;
         // Nombre d'autres joueurs ayant le mod, vus dans cette partie (0 quand on joue seul, même en hébergeant).
         public static int NombrePairs => _pairs.Count;
+        // Parmi eux, ceux qui peuvent faire une emote à deux avec nous (même protocole et capacité « duo » annoncée).
+        // Un joueur parti en cours de partie reste compté jusqu'au retour au menu (Reinitialiser).
+        public static int NombrePartenairesDuo
+        {
+            get { int n = 0; foreach (Pair p in _pairs.Values) if (p.Compatible && p.Duo) n++; return n; }
+        }
         public static bool SessionActive
         {
             get { try { return MultiplayerApi.IsAvailable && MultiplayerApi.IsRunning; } catch { return false; } }
@@ -98,7 +104,7 @@ namespace CUEmotes
         // Fin de partie : on oublie les joueurs connus.
         public static void Reinitialiser()
         {
-            if (_pairs.Count > 0) Plugin.Logger.LogInfo($"Network: {_pairs.Count} player(s) forgotten (end of game)");
+            if (_pairs.Count > 0) Plugin.Detail($"Network: {_pairs.Count} player(s) forgotten (end of game)");
             _pairs.Clear();
             _corpsSansAssise.Clear();
             _helloEnvoyeDans = -1;
@@ -114,6 +120,16 @@ namespace CUEmotes
             if (joueur == null || _helloEnvoyeDans == joueur.GetInstanceID() || !Reseau) return;
             _helloEnvoyeDans = joueur.GetInstanceID();
             Envoyer(CanalHello, Hello(reponse: false), "everyone");
+        }
+
+        // Un réglage annoncé dans « hello » (NoAutoSit, SitRest) a changé en cours de partie (1.4) : on le renvoie aussitôt,
+        // sous forme de réponse (les autres mettent à jour ce qu'ils savent de ce joueur, sans répondre à leur tour).
+        // Les versions 1.1 à 1.3 lisent déjà ces champs à chaque « hello » reçu.
+        public static void AnnoncerReglages(string reglage)
+        {
+            if (!Reseau || _helloEnvoyeDans < 0) return;
+            Plugin.Detail($"Network: setting {reglage} changed, sent again to the other players");
+            Envoyer(CanalHello, Hello(reponse: true), "everyone");
         }
 
         private static JObject Hello(bool reponse) => new JObject
@@ -171,6 +187,7 @@ namespace CUEmotes
                 bool moi = id == IdLocal() && !ModeBoucle;
                 Plugin.Logger.LogInfo($"Network: received {CanalHello} from player {id} (version {version}, protocol {proto}, {(reponse ? "reply" : "announce")}, {Ecoule(payload)}){(moi ? " — that's me, ignored" : "")}");
                 if (moi) return;
+                bool dejaConnu = _pairs.TryGetValue(id, out Pair ancien) && ancien.Version == version;   // réglage renvoyé : pas de 2e avertissement
                 var pair = new Pair { Id = id, Version = version, Proto = proto, NiveauDuo = payload.Value<int?>("duo") ?? 0, SansAssise = payload.Value<bool?>("sansAssise") ?? false, ReposHote = payload.Value<bool?>("reposHote") ?? false };
                 _pairs[id] = pair;
                 _corpsSansAssiseLu = -10f;
@@ -180,7 +197,7 @@ namespace CUEmotes
                 if (version != Plugin.ModVersion)
                 {
                     Plugin.Logger.LogWarning($"Network: player {id} has CU Emotes {version}, this machine has {Plugin.ModVersion}: behavior may differ, use the same version on both sides");
-                    if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("versions", Plugin.ModVersion, id, version));
+                    if (!dejaConnu && PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("versions", Plugin.ModVersion, id, version));
                 }
                 if (!pair.Compatible) Plugin.Logger.LogWarning($"Network: player {id} uses protocol {proto}, ours is {Protocole}: no emotes exchanged with them");
                 if (!reponse) Envoyer(CanalHello, Hello(reponse: true), "everyone");
@@ -220,14 +237,14 @@ namespace CUEmotes
             {
                 uint id = payload.Value<uint?>("id") ?? 0u;
                 string emote = payload.Value<string>("emote");
-                Plugin.Logger.LogInfo($"Network: received {CanalStart} from player {id}, emote {emote}, {Ecoule(payload)}");
+                Plugin.Detail($"Network: received {CanalStart} from player {id}, emote {emote}, {Ecoule(payload)}");
                 bool moi = id == IdLocal();
                 if (moi && !ModeBoucle) return; // en session, on a déjà joué notre propre emote
                 EmoteDefinition def = EmoteLibrary.Trouver(emote);
-                if (def == null) { Plugin.Logger.LogInfo($"Network: emote '{emote}' unknown here, ignored"); return; }
-                if (def.ADeux) { Plugin.Logger.LogInfo($"Network: '{emote}' is a two-player emote, it is not played by a plain start: ignored"); return; }
+                if (def == null) { Plugin.Detail($"Network: emote '{emote}' unknown here, ignored"); return; }
+                if (def.ADeux) { Plugin.Detail($"Network: '{emote}' is a two-player emote, it is not played by a plain start: ignored"); return; }
                 Body body = moi ? CorpsLocal() : CorpsDe(id);
-                if (body == null) { Plugin.Logger.LogInfo($"Network: no displayed character for player {id}, emote ignored"); return; }
+                if (body == null) { Plugin.Detail($"Network: no displayed character for player {id}, emote ignored"); return; }
                 EmotePlayer.Demarrer(body, def, locale: moi, origine: moi ? "loopback" : "network, player " + id);
             }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Network: unreadable start ({ex.Message})"); }
@@ -238,11 +255,11 @@ namespace CUEmotes
             try
             {
                 uint id = payload.Value<uint?>("id") ?? 0u;
-                Plugin.Logger.LogInfo($"Network: received {CanalStop} from player {id} ({payload.Value<string>("raison") ?? "?"}), {Ecoule(payload)}");
+                Plugin.Detail($"Network: received {CanalStop} from player {id} ({payload.Value<string>("raison") ?? "?"}), {Ecoule(payload)}");
                 bool moi = id == IdLocal();
                 if (moi && !ModeBoucle) return;
                 Body body = moi ? CorpsLocal() : CorpsDe(id);
-                if (body == null || !EmotePlayer.EstActive(body)) { Plugin.Logger.LogInfo($"Network: nothing to stop for player {id}"); return; }
+                if (body == null || !EmotePlayer.EstActive(body)) { Plugin.Detail($"Network: nothing to stop for player {id}"); return; }
                 EmotePlayer.Arreter(body, "stop received from player " + id, notifier: false);
             }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Network: unreadable stop ({ex.Message})"); }
@@ -255,7 +272,7 @@ namespace CUEmotes
         private static void Envoyer(string canal, JObject payload, string cible)
         {
             // Ligne écrite avant l'envoi : CUCoreLib peut exécuter le handler local pendant l'appel (journal dans l'ordre).
-            Plugin.Logger.LogInfo($"Network: sending {canal} → {cible} {Resume(payload)} — {Instant()}");
+            Plugin.Detail($"Network: sending {canal} → {cible} {Resume(payload)} — {Instant()}");
             try { if (!MultiplayerApi.BroadcastEverywhere(canal, payload)) Plugin.Logger.LogWarning($"Network: sending {canal} refused by CUCoreLib"); }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Network: sending {canal} failed ({ex.Message})"); }
         }
@@ -267,12 +284,12 @@ namespace CUEmotes
             foreach (Pair p in _pairs.Values)
             {
                 if (!p.Compatible) continue;
-                Plugin.Logger.LogInfo($"Network: sending {canal} → player {p.Id} {Resume(payload)} — {Instant()}");
+                Plugin.Detail($"Network: sending {canal} → player {p.Id} {Resume(payload)} — {Instant()}");
                 try { if (!MultiplayerApi.BroadcastToPeer(canal, p.Id, payload)) Plugin.Logger.LogWarning($"Network: sending {canal} to player {p.Id} refused by CUCoreLib"); }
                 catch (Exception ex) { Plugin.Logger.LogWarning($"Network: sending {canal} to player {p.Id} failed ({ex.Message})"); }
                 n++;
             }
-            if (n == 0) Plugin.Logger.LogInfo($"Network: {canal} not sent, no known compatible player ({_pairs.Count} player(s) seen)");
+            if (n == 0) Plugin.Detail($"Network: {canal} not sent, no known compatible player ({_pairs.Count} player(s) seen)");
         }
 
         // Niveau « duo » annoncé par un joueur (0 s'il est inconnu ou incompatible).
@@ -286,7 +303,7 @@ namespace CUEmotes
         {
             payload["t"] = Maintenant();
             payload["tick"] = TickLocal();
-            Plugin.Logger.LogInfo($"Network: sending {canal} → player {id} {Resume(payload)} — {Instant()}");
+            Plugin.Detail($"Network: sending {canal} → player {id} {Resume(payload)} — {Instant()}");
             try
             {
                 if (MultiplayerApi.BroadcastToPeer(canal, id, payload)) return true;
@@ -305,12 +322,12 @@ namespace CUEmotes
             foreach (Pair p in _pairs.Values)
             {
                 if (!p.Compatible || !p.Duo) continue;
-                Plugin.Logger.LogInfo($"Network: sending {canal} → player {p.Id} {Resume(payload)} — {Instant()}");
+                Plugin.Detail($"Network: sending {canal} → player {p.Id} {Resume(payload)} — {Instant()}");
                 try { if (!MultiplayerApi.BroadcastToPeer(canal, p.Id, payload)) Plugin.Logger.LogWarning($"Network: sending {canal} to player {p.Id} refused by CUCoreLib"); }
                 catch (Exception ex) { Plugin.Logger.LogWarning($"Network: sending {canal} to player {p.Id} failed ({ex.Message})"); }
                 n++;
             }
-            if (n == 0) Plugin.Logger.LogInfo($"Network: {canal} not sent, no player supporting two-player emotes ({_pairs.Count} player(s) seen)");
+            if (n == 0) Plugin.Detail($"Network: {canal} not sent, no player supporting two-player emotes ({_pairs.Count} player(s) seen)");
         }
 
         private static string Resume(JObject p) => p.ContainsKey("emote") ? $"[emote {p["emote"]}]" : "";

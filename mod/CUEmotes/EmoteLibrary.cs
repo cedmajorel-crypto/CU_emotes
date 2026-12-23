@@ -66,13 +66,16 @@ namespace CUEmotes
                         continue;
                     }
                     // Touche : valeur par défaut du JSON, modifiable dans la section [Keys] du fichier de config.
+                    // Ordre d'affichage (Plugin.Desc) : celui de la roue (petit « ordre » = en premier), après DirectKeys.
                     ConfigEntry<KeyCode> touche = config.Bind("Keys", def.Id, ToucheParDefaut(def),
-                        $"Key for the emote \"{def.Nom}\" (file {Path.GetFileName(f)}). None = disabled.");
+                        Plugin.Desc($"Key for the emote \"{def.Nom}\" (file {Path.GetFileName(f)}). None = disabled.", -def.Ordre));
                     _touches[def.Id] = touche;
                     Emotes.Add(def);
                     Plugin.Logger.LogInfo($"Emote loaded: {def.Id} (\"{def.Nom}\", {def.Duree:F1} s, {def.Chaines.Count} chain(s), {def.Images?.Count ?? 0} image(s), key {touche.Value}{(def.Boucle ? ", looping" : "")}{(def.ADeux ? ", two-player: makes an offer" : "")})");
                     string avert = def.AvertissementDuree();
                     if (avert != null) Plugin.Logger.LogWarning($"Emote {def.Id} ({Path.GetFileName(f)}): {avert}");
+                    string avertSons = def.AvertissementSons();
+                    if (avertSons != null) Plugin.Logger.LogWarning($"Emote {def.Id} ({Path.GetFileName(f)}): {avertSons}");
                 }
                 catch (Exception ex)
                 {

@@ -53,6 +53,10 @@ namespace CUEmotes
         [JsonProperty("ordre")] public int Ordre = 1000;  // facultatif : place dans la roue (petit = en premier) ; à égalité, ordre des fichiers
         [JsonProperty("type")] public string Type = "solo";   // "solo", ou "a_deux" : la choisir fait une offre aux joueurs proches (le geste à deux n'est pas encore joué)
         [JsonIgnore] public bool ADeux => Type == "a_deux";
+        // Version du format suivie par le fichier (1.4) : "1.0" par défaut, "1.1" = utilise le segment « Tail ». Le mod ne la
+        // lit pas pour décider : un fichier d'une version plus récente se charge quand même (champs inconnus ignorés).
+        [JsonProperty("formatVersion")] public string FormatVersion;
+        public const string NomQueue = "Tail";   // segment de la queue (1.4) : seul segment de sa chaîne
         [JsonProperty("boucle")] public bool Boucle;      // true = l'emote se répète jusqu'à ce qu'on l'arrête
         [JsonProperty("debutBoucle")] public float DebutBoucle; // s : début de la partie répétée (0 = toute l'emote) ; seulement avec "boucle"
         [JsonProperty("touche")] public string Touche;    // touche par défaut (nom Unity KeyCode : J, K, F5...)
@@ -70,8 +74,20 @@ namespace CUEmotes
         // Facultatif : décalage d'ordre d'affichage appliqué à TOUS les membres du personnage pendant l'emote (0 à 40).
         // Sert à faire passer un personnage entier devant l'autre quand ils se chevauchent (câlin : celui qui propose).
         [JsonProperty("ordreCorps")] public int OrdreCorps;
-        // Emote à deux : les deux personnages ferment les yeux (sinon seule la cible).
+        // Emote à deux : les deux personnages ferment les yeux (sinon seule la cible). Emote solo (1.4) : le personnage
+        // ferme les yeux pendant toute l'emote.
         [JsonProperty("yeuxFermes")] public bool YeuxFermes;
+        // Sons (1.4) : joués au premier passage, à « t » secondes du début. Noms reconnus : SonsConnus. Un nom inconnu
+        // est ignoré (avertissement), pour que les sons d'une version suivante ne fassent pas refuser le fichier.
+        [JsonProperty("sons")] public List<Son> Sons;
+        public static readonly string[] SonsConnus = { "bark" };
+
+        public class Son
+        {
+            [JsonProperty("t")] public float T;
+            [JsonProperty("son")] public string Nom;
+            [JsonIgnore] public bool Connu => Nom != null && Array.IndexOf(SonsConnus, Nom) >= 0;
+        }
         // Emote avec « partenaire » : le plus grand des deux s'accroupit (en partie) jusqu'à avoir les épaules au niveau
         // de l'autre. Calculé sur chaque machine d'après les personnages affichés, rien n'est envoyé.
         [JsonProperty("egaliserEpaules")] public bool EgaliserEpaules;
@@ -128,6 +144,9 @@ namespace CUEmotes
         public class Chaine
         {
             [JsonProperty("segments")] public string[] Segments;              // noms des membres, du parent vers l'enfant
+            // Chaîne de la queue (1.4) : un seul segment, « Tail ». La queue n'est pas un membre du jeu (Limb) : elle est animée
+            // à part (EmotePlayer.QueueAvant/QueueApres). Une CU Emotes 1.3 n'en connaît pas le nom et saute la chaîne.
+            [JsonIgnore] public bool EstQueue => Segments != null && Segments.Length == 1 && Segments[0] == NomQueue;
             // Emote à deux : "tete" = le bras (2 premiers segments) est orienté par le calcul pour que la main arrive sur le
             // haut de la tête du partenaire ; "dos" = sur son torse (câlin : « cote » proche de 1 = côté éloigné, le dos) ;
             // "rencontre" = un point commun aux deux personnages, entre leurs épaules (tope-là) : « caresse.hauteur » =
@@ -213,6 +232,29 @@ namespace CUEmotes
         // Avertissement (pas une erreur) : « duree » nettement plus longue que la dernière clé. Le corps suit les clés,
         // pas « duree » : allonger seulement « duree » ajoute une fin où rien ne bouge. null = rien à signaler
         // (aussi pour les emotes sans clé, animées par une routine du jeu : asseoir, ebrouer).
+        // Avertissement du validateur sur la version du format (null si rien à signaler). Jamais un refus : le mod doit
+        // pouvoir charger un fichier d'une version plus récente.
+        public string AvertissementFormat()
+        {
+            bool queue = false;
+            if (Chaines != null) foreach (Chaine c in Chaines) if (c != null && c.EstQueue) queue = true;
+            if (FormatVersion != null && FormatVersion != "1.0" && FormatVersion != "1.1")
+                return $"'formatVersion' is \"{FormatVersion}\": this validator knows \"1.0\" and \"1.1\"; fields it does not know are ignored.";
+            if (queue && FormatVersion != "1.1")
+                return "this file uses the 'Tail' segment: add \"formatVersion\": \"1.1\" (CU Emotes 1.3 and older skip the Tail chain).";
+            return null;
+        }
+
+        // Sons dont le nom n'est pas reconnu par cette version : ignorés au jeu.
+        public string AvertissementSons()
+        {
+            if (Sons == null) return null;
+            var inconnus = new List<string>();
+            foreach (Son s in Sons) if (s != null && !s.Connu && !string.IsNullOrWhiteSpace(s.Nom)) inconnus.Add("\"" + s.Nom + "\"");
+            if (inconnus.Count == 0) return null;
+            return $"unknown sound(s) {string.Join(", ", inconnus)} in 'sons': ignored (known: {string.Join(", ", SonsConnus)}).";
+        }
+
         public string AvertissementDuree()
         {
             float derniere = 0f;
@@ -249,6 +291,10 @@ namespace CUEmotes
             foreach (Chaine c in Chaines)
             {
                 if (c.Segments == null || c.Segments.Length == 0) return "chain without 'segments'";
+                if (Array.IndexOf(c.Segments, NomQueue) >= 0 && c.Segments.Length != 1) return "'Tail' must be the only segment of its chain";
+                if (c.EstQueue && (c.Vise != null || c.Trajet != null || c.Preparation != null || c.Repli != null || c.Decalages != null
+                    || c.Ordres != null || c.OrdresSiSeul != null || c.MainLibre))
+                    return "chain Tail: only 'angles', 'absolu', 'enveloppe' and 'indispensable' are used (not vise, trajet, preparation, repli, decalages, ordres, ordresSiSeul or mainLibre)";
                 if (c.Vise != null && c.Vise != "tete" && c.Vise != "dos" && c.Vise != "rencontre") return "'vise' must be \"tete\", \"dos\" or \"rencontre\" (or absent)";
                 if (c.Vise == "rencontre" && Partenaire == null && !EstPartenaire) return "'vise' \"rencontre\" needs a 'partenaire' block (both characters aim at the same point)";
                 if (c.Vise != null && c.Segments.Length < 2) return "a chain with 'vise' must have at least 2 segments";
@@ -346,6 +392,13 @@ namespace CUEmotes
             if (ep != null) return ep;
             if (PhrasesCible != null && (!ADeux || Partenaire != null)) return "'phrasesCible' is only used with \"type\": \"a_deux\" without 'partenaire' (put 'phrases' in 'partenaire' instead)";
             if (PhraseDelai < 0f || PhraseDelai >= Duree) return "'phraseDelai' must be ≥ 0 and < 'duree'";
+            if (Sons != null)
+                for (int i = 0; i < Sons.Count; i++)
+                {
+                    if (Sons[i] == null) return $"'sons'[{i}] is null";
+                    if (Sons[i].T < 0f || Sons[i].T >= Duree) return $"'sons'[{i}]: 't' must be ≥ 0 and < 'duree'";
+                    if (string.IsNullOrWhiteSpace(Sons[i].Nom)) return $"'sons'[{i}]: 'son' is missing";
+                }
             if (OrdreCorps < 0 || OrdreCorps > 40) return "'ordreCorps' must be between 0 and 40";
             if (EgaliserEpaules && Partenaire == null) return "'egaliserEpaules' needs a 'partenaire' block";
             if (AccepteurMarche && Partenaire == null) return "'accepteurMarche' needs a 'partenaire' block";

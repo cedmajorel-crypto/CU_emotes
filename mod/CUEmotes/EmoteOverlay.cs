@@ -48,7 +48,7 @@ namespace CUEmotes
                 }
                 sr.color = Color.white; // la couleur finale est calculée par le shader du membre (comme pour la main retouchée)
                 actifs.Add(go);
-                Plugin.Logger.LogInfo($"Image {im.Fichier} attached to {limb.name} ({sprite.rect.width}×{sprite.rect.height} px, {ppu} px/unit)");
+                Plugin.Detail($"Image {im.Fichier} attached to {limb.name} ({sprite.rect.width}×{sprite.rect.height} px, {ppu} px/unit)");
             }
             return actifs;
         }

@@ -40,7 +40,17 @@ namespace CUEmotes
             // Geste visé : dernières rotations appliquées (bras, avant-bras) et sens du personnage, par chaîne, pour garder
             // le même sens de rotation d'une image à l'autre (voir Continu).
             public readonly Dictionary<EmoteDefinition.Chaine, float[]> DernieresVisees = new Dictionary<EmoteDefinition.Chaine, float[]>();
+            // Queue (1.4) : objet tourné par TailScript, chaîne « Tail » qui l'anime, et angle que le jeu lui a donné à sa
+            // dernière image (avant le nôtre ; NaN = pas encore vu).
+            public Transform Queue;
+            public EmoteDefinition.Chaine QueueDef;
+            public float QueueNaturel = float.NaN;
+            public bool BrasAnimes;             // une chaîne jouée anime un bras ou une main (voir SansPoseArme)
+            public int SonSuivant;              // « sons » (1.4) : indice du prochain son à jouer (premier passage seulement)
         }
+
+        // Queues animées : identifiant de l'objet queue → emote en cours (lu à chaque image par le patch de TailScript.Update).
+        private static readonly Dictionary<int, Instance> _parQueue = new Dictionary<int, Instance>();
 
         // Inactivité : le jeu compte dans Body.idleTime le temps passé sans bouger et, au-delà de 12 s, rejoue à chaque
         // image les animations assises (Body.HandleVisuals). Une emote compte comme une activité : tant qu'elle joue,
@@ -109,6 +119,7 @@ namespace CUEmotes
 
         public const string RefusEnLAir = "in_air";
         public const string RefusEnMouvement = "moving";
+        public const string RaisonExercice = "started exercising";
 
         // Renvoie null si l'emote peut continuer, sinon la raison de l'interruption (pour le journal).
         // Chaque machine applique ces règles au corps qu'elle affiche, local ou distant.
@@ -125,7 +136,7 @@ namespace CUEmotes
             if (inst.Locale)
             {
                 if (b.sleeping) return "fell asleep";
-                if (b.exercising) return "started exercising";
+                if (b.exercising) return RaisonExercice;
                 if (Compat.MouvementForceBloque(b) || !b.movingAllowed) return "movement blocked";
             }
             if (b.currentClimbable != null) return "started climbing";
@@ -164,6 +175,8 @@ namespace CUEmotes
             public string Refus;         // null si l'emote peut se jouer, sinon le texte court pour le joueur
             public string Detail = "";   // précision pour le journal
             public string Resume = "";   // ce qui sera joué, pour le journal
+            public Transform Queue;      // queue animée par la chaîne QueueChaine (null = aucune)
+            public int QueueChaine = -1;
         }
 
         // Principe : on ne refuse que si l'emote aurait l'air cassée.
@@ -182,6 +195,29 @@ namespace CUEmotes
             {
                 EmoteDefinition.Chaine ch = def.Chaines[c];
                 if (c > 0) resume.Append(" ; ");
+                if (ch.EstQueue)
+                {
+                    // Chaîne de la queue : pas de membre du jeu (tableau vide), la queue est gardée à part.
+                    r.Chaines[c] = new Limb[0];
+                    Transform q = TrouverQueue(b);
+                    if (q != null && r.Queue == null)
+                    {
+                        r.Queue = q;
+                        r.QueueChaine = c;
+                        quelqueChose = true;
+                        resume.Append("Tail (").Append(q.name).Append(')');
+                        continue;
+                    }
+                    string echecQueue = q == null ? Manquant(EmoteDefinition.NomQueue) : null;
+                    if (echecQueue != null && ch.Indispensable)
+                    {
+                        r.Refus = echecQueue;
+                        r.Detail = $"no tail on this character (charType={b.charType})";
+                        return r;
+                    }
+                    resume.Append("Tail skipped (").Append(echecQueue ?? "already used by another chain").Append(')');
+                    continue;
+                }
                 Limb[] membres = Essayer(b, ch.Segments, ch.Complet, ch.MainLibre, out string echec, out string detail);
                 bool repli = false;
                 string echecRepli = null;
@@ -244,7 +280,7 @@ namespace CUEmotes
             }
             // Une chaîne a été sautée : celles qui restent et ont un « ordresSiSeul » passent devant (bras arrière resté seul).
             bool uneSautee = false;
-            for (int c = 0; c < n; c++) if (r.Chaines[c].Length == 0) uneSautee = true;
+            for (int c = 0; c < n; c++) if (r.Chaines[c].Length == 0 && c != r.QueueChaine) uneSautee = true;
             if (uneSautee)
                 for (int c = 0; c < n; c++)
                     if (r.Chaines[c].Length > 0 && !r.Repli[c] && def.Chaines[c].OrdresSiSeul != null)
@@ -329,6 +365,7 @@ namespace CUEmotes
                 case "UpTorso": case "DownTorso": return "torso";
                 case "ThighF": case "CrusF": case "FootF": return "front_leg";
                 case "ThighB": case "CrusB": case "FootB": return "back_leg";
+                case EmoteDefinition.NomQueue: return "tail";
                 default: return segment;
             }
         }
@@ -346,10 +383,19 @@ namespace CUEmotes
                 if (l != null && l.name == nom) return l;
             if (IndicesStandard.TryGetValue(nom, out int idx) && idx < b.limbs.Length && b.limbs[idx] != null)
             {
-                Plugin.Logger.LogInfo($"Limb '{nom}' not found by name on this character (charType={b.charType}): standard index {idx} ('{b.limbs[idx].name}') used");
+                Plugin.Detail($"Limb '{nom}' not found by name on this character (charType={b.charType}): standard index {idx} ('{b.limbs[idx].name}') used");
                 return b.limbs[idx];
             }
             return null;
+        }
+
+        // Queue d'un personnage : l'objet qui porte TailScript (enfant du bas du torse chez les 3 personnages, 20/12/2026).
+        // Body.tail n'est pas rempli par le jeu (1.1.0) : on ne s'y fie qu'en premier essai. Objet désactivé = pas de queue.
+        private static Transform TrouverQueue(Body b)
+        {
+            if (b.tail != null && b.tail.gameObject.activeInHierarchy) return b.tail;
+            TailScript ts = b.GetComponentInChildren<TailScript>(false);
+            return ts != null ? ts.transform : null;
         }
 
         // Une main de cette chaîne tient-elle réellement un objet ?
@@ -418,7 +464,7 @@ namespace CUEmotes
             List<string> liste = EmoteDefinition.PhrasesPour(phrases, Textes.Langue);
             if (liste == null || liste.Count == 0) return;
             string phrase = liste[UnityEngine.Random.Range(0, liste.Count)];
-            if (string.IsNullOrEmpty(phrase)) { Plugin.Logger.LogInfo($"Emote {id}: '{b.name}' stays silent (drawn)"); return; }
+            if (string.IsNullOrEmpty(phrase)) { Plugin.Detail($"Emote {id}: '{b.name}' stays silent (drawn)"); return; }
             // Délai : tenu par le mod (Suivre), pas par Talker.TalkDelayed, dont la signature diffère entre la démo et le jeu
             // complet (MissingMethodException en démo, test coop du 22/11/2026).
             if (delai > 0f && _parBody.TryGetValue(b.GetInstanceID(), out Instance inst))
@@ -432,10 +478,10 @@ namespace CUEmotes
 
         private static void Dire(Body b, string phrase, string id)
         {
-            if (b == null || b.talker == null) { Plugin.Logger.LogInfo($"Emote {id}: no speech bubble, phrase skipped"); return; }
+            if (b == null || b.talker == null) { Plugin.Detail($"Emote {id}: no speech bubble, phrase skipped"); return; }
             // L'appel au jeu est dans sa propre méthode : si sa signature change un jour, l'erreur (levée à la compilation
             // de cette méthode) est attrapée ici et ne casse jamais l'emote.
-            try { DireJeu(b, phrase); Plugin.Logger.LogInfo($"Emote {id}: '{b.name}' says \"{phrase}\""); }
+            try { DireJeu(b, phrase); Plugin.Detail($"Emote {id}: '{b.name}' says \"{phrase}\""); }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Emote {id}: phrase skipped ({ex.GetType().Name}: {ex.Message})"); }
         }
 
@@ -460,13 +506,13 @@ namespace CUEmotes
             if (EstActive(b)) Arreter(b, "replaced by " + def.Id, notifier: false);
             if (!b.standing)
             {
-                Plugin.Logger.LogInfo($"Emote {def.Id} ({origine}) skipped: character '{b.name}' on the ground");
+                Plugin.Detail($"Emote {def.Id} ({origine}) skipped: character '{b.name}' on the ground");
                 return false;
             }
             Resolution resolution = Resoudre(b, def);
             if (resolution.Refus != null)
             {
-                Plugin.Logger.LogInfo($"Emote {def.Id} ({origine}) skipped: {resolution.Refus} | {resolution.Detail}");
+                Plugin.Detail($"Emote {def.Id} ({origine}) skipped: {resolution.Refus} | {resolution.Detail}");
                 return false;
             }
             Limb[][] chaines = resolution.Chaines;
@@ -494,8 +540,17 @@ namespace CUEmotes
                     if (!membres.ContainsKey(ms.Segment)) { Limb l = TrouverMembre(b, ms.Segment); if (l != null) membres[ms.Segment] = l; }
 
             _parBody[b.GetInstanceID()] = inst;
+            foreach (Limb[] ch in chaines)
+                foreach (Limb l in ch)
+                    if (l != null && (l.name.Contains("Arm") || l.name.Contains("Hand"))) inst.BrasAnimes = true;
+            if (resolution.Queue != null)
+            {
+                inst.Queue = resolution.Queue;
+                inst.QueueDef = def.Chaines[resolution.QueueChaine];
+                _parQueue[inst.Queue.GetInstanceID()] = inst;
+            }
             string duree = def.Boucle ? $"looping, {def.Duree - def.DebutBoucle:F2} s per cycle after a {def.DebutBoucle:F2} s intro" : $"duration {def.Duree:F1} s";
-            Plugin.Logger.LogInfo($"Emote {def.Id}: start on '{b.name}' ({origine}, {(locale ? "local" : "remote")}, {duree}, facing {(b.isRight ? "right" : "left")}, charType={b.charType}) — limbs: {resolution.Resume}");
+            Plugin.Detail($"Emote {def.Id}: start on '{b.name}' ({origine}, {(locale ? "local" : "remote")}, {duree}, facing {(b.isRight ? "right" : "left")}, charType={b.charType}) — limbs: {resolution.Resume}");
             try { Parler(b, def.Phrases, def.PhraseDelai, def.Id); }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Emote {def.Id}: phrase skipped ({ex.Message})"); }
             if (def.Action != null)
@@ -539,15 +594,22 @@ namespace CUEmotes
         private static void Terminer(Instance inst, string raison, bool notifier)
         {
             _parBody.Remove(inst.Body != null ? inst.Body.GetInstanceID() : 0);
+            // Queue : on arrête seulement de l'imposer. TailScript repart de notre dernier angle et revient seul à sa position
+            // (repos ≈ 24°, en 1 à 3 s), ce qui fait la sortie en douceur.
+            if (inst.Queue != null) _parQueue.Remove(inst.Queue.GetInstanceID());
             RemettrePoseJeu(inst);   // le jeu repart de sa propre pose, pas de la dernière image de l'emote
             float duree = Time.time - inst.Debut;
-            Plugin.Logger.LogInfo($"Emote {inst.Def.Id}: end on '{(inst.Body ? inst.Body.name : "?")}' ({(inst.Locale ? "local" : "remote")}) — {raison} (after {duree:F2} s)");
+            Plugin.Detail($"Emote {inst.Def.Id}: end on '{(inst.Body ? inst.Body.name : "?")}' ({(inst.Locale ? "local" : "remote")}) — {raison} (after {duree:F2} s)");
             EmoteOverlay.Detruire(inst.Images);
             SpriteModifier.Restaurer(inst.Sprites, raison);   // quelle que soit la cause de l'arrêt, le sprite d'origine revient ici
             RestaurerOrdres(inst, raison);                     // idem pour l'ordre d'affichage des membres
             // Fin de « s'asseoir » sans mouvement (arrêt demandé, relance) : le jeu ne relève que sur un mouvement, on le fait ici.
-            if (EmoteActions.EstAssise(inst.Def) && inst.Body != null && inst.Body.standing && Relever(inst.Body))
-                Plugin.Logger.LogInfo($"Emote {inst.Def.Id}: character '{inst.Body.name}' stood up");
+            // Sauf si l'arrêt vient d'un exercice (1.4, bug signalé par vorpalvoid) : Body.DoWorkout vient de lancer son animation
+            // par Animator.Play, mais l'animateur montre encore « ExperimentSit » jusqu'à l'image suivante ; relever ici jouerait
+            // « Grounded » par-dessus, et le jeu ne relance pas l'animation de l'exercice. Sans le mod, l'exercice part de l'assise.
+            bool exercice = raison == RaisonExercice || (inst.Body != null && inst.Body.exercising);
+            if (EmoteActions.EstAssise(inst.Def) && inst.Body != null && inst.Body.standing && !exercice && Relever(inst.Body))
+                Plugin.Detail($"Emote {inst.Def.Id}: character '{inst.Body.name}' stood up");
             // Le compteur d'inactivité repart de 5 s : le personnage ne s'assoit pas dans la seconde qui suit une longue emote.
             if (inst.Body != null && inst.Body.idleTime > InactiviteApresEmote) inst.Body.idleTime = InactiviteApresEmote;
             if (inst.Locale && notifier) OnArretLocal?.Invoke(inst.Body, raison);
@@ -566,8 +628,36 @@ namespace CUEmotes
             RemettrePoseJeu(inst);
             GarderActif(inst);
             if (inst.Phrase != null && Time.time >= inst.PhraseA) { string p = inst.Phrase; inst.Phrase = null; Dire(b, p, inst.Def.Id); }
+            if (inst.Def.YeuxFermes) b.eyeCloseTime = Mathf.Max(b.eyeCloseTime, 0.25f);   // réglage du jeu : yeux fermés tant qu'il est positif
+            JouerSons(inst);
             string raison = RaisonInterruption(inst);
             if (raison != null) Terminer(inst, raison, notifier: true);
+        }
+
+        // « sons » (1.4) : chaque son est joué une fois, quand son instant est passé (premier passage d'une boucle).
+        // Sur chaque machine qui affiche l'emote (comme la queue et les yeux) : Together ne transmet l'aboiement que sur
+        // appui de la touche « bark », pas un Bark() appelé par le mod (test coop du 21/12/2026), donc pas de doublon.
+        private static void JouerSons(Instance inst)
+        {
+            List<EmoteDefinition.Son> sons = inst.Def.Sons;
+            if (sons == null) return;
+            float ecoule = Time.time - inst.Debut;
+            while (inst.SonSuivant < sons.Count && sons[inst.SonSuivant].T <= ecoule)
+            {
+                EmoteDefinition.Son s = sons[inst.SonSuivant++];
+                if (!s.Connu) continue;
+                try
+                {
+                    if (s.Nom == "bark")
+                    {
+                        PantSound ps = inst.Body.GetComponent<PantSound>();
+                        if (ps == null) continue;
+                        ps.Bark();   // le jeu refuse s'il a aboyé (ou mangé) il y a moins de 0,5 s, ou si l'endurance est basse
+                        Plugin.Detail($"Emote {inst.Def.Id}: sound \"bark\" at {ecoule:0.00} s");
+                    }
+                }
+                catch (Exception ex) { Plugin.Logger.LogWarning($"Emote {inst.Def.Id}: sound \"{s.Nom}\" not played ({ex.Message})"); }
+            }
         }
 
         // Empêche le passage automatique en position assise pendant une emote, pour tout personnage affiché par cette
@@ -597,7 +687,7 @@ namespace CUEmotes
             if (releve && !inst.ReleveEcrit)
             {
                 inst.ReleveEcrit = true;
-                Plugin.Logger.LogInfo($"Emote {inst.Def.Id}: character '{b.name}' was sitting, stood up ({(inst.Locale ? "local" : "remote")})");
+                Plugin.Detail($"Emote {inst.Def.Id}: character '{b.name}' was sitting, stood up ({(inst.Locale ? "local" : "remote")})");
             }
         }
 
@@ -643,7 +733,7 @@ namespace CUEmotes
                     }
                     if (liste == null) liste = new List<OrdreModifie>();
                     liste.Add(m);
-                    Plugin.Logger.LogInfo($"Sorting order of {m.Nom}: {avant} → {ordres[i].Value} ({m.Touches.Count} element(s) shifted by {delta:+0;-0})");
+                    Plugin.Detail($"Sorting order of {m.Nom}: {avant} → {ordres[i].Value} ({m.Touches.Count} element(s) shifted by {delta:+0;-0})");
                 }
             }
             return liste;
@@ -668,7 +758,7 @@ namespace CUEmotes
                 liste.Add(m);
                 n++;
             }
-            Plugin.Logger.LogInfo($"Sorting order of the whole character '{b.name}': {n} limb(s) shifted by {delta:+0;-0}");
+            Plugin.Detail($"Sorting order of the whole character '{b.name}': {n} limb(s) shifted by {delta:+0;-0}");
             return liste;
         }
 
@@ -690,7 +780,7 @@ namespace CUEmotes
                     remis++;
                 }
                 var sr = m.Membre.GetComponent<SpriteRenderer>();
-                Plugin.Logger.LogInfo($"Sorting order of {m.Nom} restored ({(sr != null ? sr.sortingOrder.ToString() : "?")}, {remis} element(s)) — {raison}");
+                Plugin.Detail($"Sorting order of {m.Nom} restored ({(sr != null ? sr.sortingOrder.ToString() : "?")}, {remis} element(s)) — {raison}");
             }
             inst.Ordres = null;
         }
@@ -705,6 +795,7 @@ namespace CUEmotes
             if (b == null || !_parBody.TryGetValue(b.GetInstanceID(), out Instance inst) || !b.standing) return;
             try
             {
+                SansPoseArme(inst);
                 MemoriserPoseJeu(inst);
                 float[] anglesJeu = AnglesBras(inst);     // diagnostic : null s'il est coupé ou si l'emote a plus de 0,5 s
                 AppliquerPoseInterne(inst);
@@ -717,6 +808,24 @@ namespace CUEmotes
                 Plugin.Logger.LogError($"Emote {inst.Def.Id}: error while posing, emote stopped: {ex}");
                 Terminer(inst, "internal error (see log)", notifier: true);
             }
+        }
+
+        // Arme en main (1.4, défaut vu dans une vidéo de joueur, cause mesurée le 20/12/2026) : avec un objet « gun » dans
+        // la main, le jeu met l'animateur des bras en pose de visée (bras levé, avant-bras plié, orienté vers la souris à
+        // chaque image). Les angles relatifs des emotes s'ajoutaient à cette pose : bras replié par-dessus la tête, et
+        // geste qui suit la souris. Pendant une emote qui anime un bras, après le calcul du jeu (Postfix de HandleVisuals) :
+        //  - « gun » = false : l'animateur, évalué après les Update, revient à la pose mains vides ;
+        //  - l'arme est remise dans sa position portée (celle que le jeu lui donne quand le mouvement est bloqué) au lieu
+        //    d'être pointée vers la souris.
+        // À la fin de l'emote, on n'y touche plus : le jeu remet « gun » à vrai à l'image suivante et le bras repart en visée.
+        private static void SansPoseArme(Instance inst)
+        {
+            Body b = inst.Body;
+            if (!inst.BrasAnimes || b.armsAnimator == null || !b.HoldingItem(b.handSlot)) return;
+            Item item = b.GetItem(b.handSlot);
+            if (item == null || item.Stats == null || !item.Stats.HasTag("gun")) return;
+            b.armsAnimator.SetBool("gun", false);
+            item.transform.localEulerAngles = new Vector3(0f, 0f, item.Stats.slotRotation);
         }
 
         // Pose du jeu mise de côté, puis remise avant son prochain calcul.
@@ -898,6 +1007,52 @@ namespace CUEmotes
         }
 
         // ------------------------------------------------------------------
+        // Queue (1.4) : TailScript.Update calcule chaque image le nouvel angle À PARTIR de l'angle actuel de la queue.
+        // Avant son calcul, on lui rend son propre angle de l'image précédente (il ne part pas du nôtre) ; après, on note
+        // ce nouvel angle « naturel » puis on impose celui de l'emote.
+        // ------------------------------------------------------------------
+
+        public static void QueueAvant(Transform q)
+        {
+            if (_parQueue.Count == 0 || q == null || !_parQueue.TryGetValue(q.GetInstanceID(), out Instance inst)) return;
+            if (!float.IsNaN(inst.QueueNaturel)) AngleLocal(q, inst.QueueNaturel);
+        }
+
+        public static void QueueApres(Transform q)
+        {
+            if (_parQueue.Count == 0 || q == null || !_parQueue.TryGetValue(q.GetInstanceID(), out Instance inst)) return;
+            Body b = inst.Body;
+            if (b == null || !b.standing) return;
+            try
+            {
+                float naturel = q.localEulerAngles.z;
+                if (naturel > 180f) naturel -= 360f;
+                inst.QueueNaturel = naturel;
+                float angle = inst.Def.Angle(inst.QueueDef, 0, inst.Def.Temps(Time.time - inst.Debut));
+                if (inst.QueueDef.Absolu)
+                {
+                    // Angle par rapport au corps, dans le sens du regard (même convention que les membres) : mesuré le
+                    // 20/12/2026, il augmente de 1° quand l'angle local de la queue augmente de 1°, des deux côtés.
+                    float actuel = Mathf.DeltaAngle(b.transform.eulerAngles.z, q.eulerAngles.z) * (b.isRight ? 1f : -1f);
+                    AngleLocal(q, naturel + Mathf.DeltaAngle(actuel, angle));
+                }
+                else AngleLocal(q, naturel + angle);
+            }
+            catch (Exception ex)
+            {
+                _parQueue.Remove(q.GetInstanceID());
+                Plugin.Logger.LogError($"Emote {inst.Def.Id}: tail animation stopped ({ex.GetType().Name}: {ex.Message})");
+            }
+        }
+
+        private static void AngleLocal(Transform q, float z)
+        {
+            Vector3 e = q.localEulerAngles;
+            e.z = z;
+            q.localEulerAngles = e;
+        }
+
+        // ------------------------------------------------------------------
         // Geste visé : la main va chercher un point (le haut de la tête du partenaire)
         // ------------------------------------------------------------------
 
@@ -1043,10 +1198,10 @@ namespace CUEmotes
             if (!inst.ViseeEcrite)
             {
                 inst.ViseeEcrite = true;
-                Plugin.Logger.LogInfo($"Emote {inst.Def.Id}: aimed gesture on '{inst.Body.name}' — arm {l1:F2} + {l2:F2} = {l1 + l2:F2} units, target {distance:F2} units from the shoulder{(distance > l1 + l2 ? " (out of reach: arm extended)" : "")}");
+                Plugin.Detail($"Emote {inst.Def.Id}: aimed gesture on '{inst.Body.name}' — arm {l1:F2} + {l2:F2} = {l1 + l2:F2} units, target {distance:F2} units from the shoulder{(distance > l1 + l2 ? " (out of reach: arm extended)" : "")}");
                 // Points mesurés (monde), pour vérifier la géométrie : épaule, coude, centre de l'image de la main, attache de la main.
                 Vector3 attacheMain = chaine.Length >= 3 ? Articulation(chaine[2]) : poignet;
-                Plugin.Logger.LogInfo($"Emote {inst.Def.Id}: measured points — shoulder ({epaule.x:F2};{epaule.y:F2}), elbow ({coude.x:F2};{coude.y:F2}), hand center ({poignet.x:F2};{poignet.y:F2}), hand attachment ({attacheMain.x:F2};{attacheMain.y:F2}), target ({cible.Value.x:F2};{cible.Value.y:F2})");
+                Plugin.Detail($"Emote {inst.Def.Id}: measured points — shoulder ({epaule.x:F2};{epaule.y:F2}), elbow ({coude.x:F2};{coude.y:F2}), hand center ({poignet.x:F2};{poignet.y:F2}), hand attachment ({attacheMain.x:F2};{attacheMain.y:F2}), target ({cible.Value.x:F2};{cible.Value.y:F2})");
             }
             // Rotation à appliquer depuis la pose du jeu. DeltaAngle prend le plus court chemin : près de 180° (main levée
             // au-dessus de la tête, tope-là), un rien le faisait basculer de l'autre côté et l'avant-bras se pliait à

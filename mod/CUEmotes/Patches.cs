@@ -32,6 +32,18 @@ namespace CUEmotes
 
         // Body.HandleVisuals est la méthode privée, appelée par Body.Update à chaque image, qui recopie
         // la pose animée sur les membres visibles. Elle tourne pour chaque personnage (joueur local, joueurs distants, PNJ).
+        // TailScript.Update : le jeu oriente la queue chaque image. Pendant une emote qui l'anime, on lui rend son propre
+        // angle avant son calcul et on impose le nôtre après (EmotePlayer.QueueAvant / QueueApres). Sinon, rien ne change.
+        [HarmonyPatch(typeof(TailScript), "Update")]
+        internal static class TailScriptPatch
+        {
+            [HarmonyPrefix]
+            private static void Prefix(TailScript __instance) => EmotePlayer.QueueAvant(__instance.transform);
+
+            [HarmonyPostfix]
+            private static void Postfix(TailScript __instance) => EmotePlayer.QueueApres(__instance.transform);
+        }
+
         [HarmonyPatch(typeof(Body), nameof(Body.HandleVisuals))]
         internal static class HandleVisualsPatch
         {

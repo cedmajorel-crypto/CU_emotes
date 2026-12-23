@@ -1,0 +1,52 @@
+{
+  "formatVersion": "1.1",
+  "id": "tailwag",
+  "nom": { "EN": "Tail wag", "fr-FR": "Remuer la queue", "zh-CN": "摇尾巴" },
+  "ordre": 1220,
+  "boucle": true,
+  "debutBoucle": 0.4,
+  "duree": 1.2,
+  "yeuxFermes": true,
+  "sons": [{ "t": 0.1, "son": "bark" }, { "t": 0.7, "son": "bark" }],
+  "chaines": [
+    {
+      "segments": ["Tail"],
+      "angles": [
+        { "cles": [[0, 0], [0.4, -10], [1.2, -10]],
+          "oscillation": { "amplitude": 25, "frequence": 3.75, "amorce": 0.4 } }
+      ]
+    },
+    {
+      "segments": ["UpTorso", "Head"],
+      "angles": [
+        { "cles": [[0, 0], [0.4, 3], [1.2, 3]] },
+        { "cles": [[0, 0], [0.4, 8], [1.2, 8]],
+          "oscillation": { "amplitude": 3, "frequence": 2.5, "debut": 0.4, "amorce": 0.2 } }
+      ],
+      "decalages": [
+        { "cles": [[0, 0, 0], [0.4, 0, 0], [0.6, 0, -1], [0.8, 0, 0], [1.0, 0, -1], [1.2, 0, 0]] },
+        null
+      ]
+    },
+    {
+      "segments": ["UpArmF", "DownArmF", "HandF"],
+      "absolu": true,
+      "angles": [
+        { "cles": [[0, 0], [0.4, 5], [1.2, 5]],
+          "oscillation": { "amplitude": 3, "frequence": 1.25, "debut": 0.4, "amorce": 0.3 } },
+        { "cles": [[0, 0], [0.4, 15], [1.2, 15]] },
+        { "cles": [[0, 0], [1.2, 0]] }
+      ]
+    },
+    {
+      "segments": ["UpArmB", "DownArmB", "HandB"],
+      "absolu": true,
+      "angles": [
+        { "cles": [[0, 0], [0.4, 5], [1.2, 5]],
+          "oscillation": { "amplitude": 3, "frequence": 1.25, "debut": 0.4, "amorce": 0.3 } },
+        { "cles": [[0, 0], [0.4, 15], [1.2, 15]] },
+        { "cles": [[0, 0], [1.2, 0]] }
+      ]
+    }
+  ]
+}

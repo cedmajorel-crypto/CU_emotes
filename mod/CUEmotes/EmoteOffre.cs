@@ -92,7 +92,7 @@ namespace CUEmotes
             // est pris avant, dans Commande.)
             if (EmoteNet.NombrePairs == 0 && !EmoteNet.ModeBoucle)
             {
-                Plugin.Logger.LogInfo($"Offer {def.Id}: not made — no other player with CU Emotes here (help message shown)");
+                Plugin.Detail($"Offer {def.Id}: not made — no other player with CU Emotes here (help message shown)");
                 if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("need_player"));
                 return;
             }
@@ -119,7 +119,7 @@ namespace CUEmotes
             string membres = refus == null ? detail : "";
             if (refus != null)
             {
-                Plugin.Logger.LogInfo($"Offer {def.Id}: refused — {refus}{(detail != "" ? " | " + detail : "")}");
+                Plugin.Detail($"Offer {def.Id}: refused — {refus}{(detail != "" ? " | " + detail : "")}");
                 if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("cant_offer", Textes.Raison(refus)));
                 return;
             }
@@ -129,7 +129,7 @@ namespace CUEmotes
 
             var o = new Offre { Joueur = moi, Locale = true, Corps = joueur, Def = def, Numero = ++_numero, Fin = Time.time + Duree };
             _offres[moi] = o;
-            Plugin.Logger.LogInfo($"Offer {def.Id} #{o.Numero}: made by the local player (player {moi}), valid for {Duree:F0} s, gesture planned with: {membres} — {EmoteNet.Instant()}");
+            Plugin.Detail($"Offer {def.Id} #{o.Numero}: made by the local player (player {moi}), valid for {Duree:F0} s, gesture planned with: {membres} — {EmoteNet.Instant()}");
             EmoteNet.EnvoyerAuxPairsDuo(CanalOffre, new JObject { ["id"] = moi, ["emote"] = def.Id, ["n"] = o.Numero, ["duree"] = Duree });
             // Pose d'attente (tope-là : bras levé), jouée ici ; les autres machines la jouent à la réception de l'offre.
             // Locale : si elle s'arrête ici (mouvement…), le « stop » habituel l'arrête aussi chez les autres.
@@ -171,7 +171,7 @@ namespace CUEmotes
             }
             _finPrecedente[o.Joueur] = Time.time;
             if (o.Icone != null) UnityEngine.Object.Destroy(o.Icone.gameObject);
-            Plugin.Logger.LogInfo($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur} ({(o.Locale ? "local" : "remote")}): withdrawn — {raison}");
+            Plugin.Detail($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur} ({(o.Locale ? "local" : "remote")}): withdrawn — {raison}");
             if (o.Locale && envoyer)
                 EmoteNet.EnvoyerAuxPairsDuo(CanalRetrait, new JObject { ["id"] = o.Joueur, ["n"] = o.Numero, ["raison"] = raison });
         }
@@ -179,7 +179,7 @@ namespace CUEmotes
         // Fin de partie : les icônes ont été détruites avec la scène.
         public static void Reinitialiser()
         {
-            if (_offres.Count > 0) Plugin.Logger.LogInfo($"Offers: {_offres.Count} offer(s) forgotten (end of game)");
+            if (_offres.Count > 0) Plugin.Detail($"Offers: {_offres.Count} offer(s) forgotten (end of game)");
             foreach (Offre o in _offres.Values)
                 if (o.Icone != null) UnityEngine.Object.Destroy(o.Icone.gameObject);
             _offres.Clear();
@@ -201,24 +201,24 @@ namespace CUEmotes
                 string emote = payload.Value<string>("emote");
                 int n = payload.Value<int?>("n") ?? 0;
                 float duree = Mathf.Clamp(payload.Value<float?>("duree") ?? Duree, 1f, Duree);
-                Plugin.Logger.LogInfo($"Network: received {CanalOffre} from player {id}, emote {emote}, #{n}, {EmoteNet.Ecoule(payload)}");
+                Plugin.Detail($"Network: received {CanalOffre} from player {id}, emote {emote}, #{n}, {EmoteNet.Ecoule(payload)}");
                 if (EmoteNet.SessionActive && id == EmoteNet.IdLocal()) return;   // c'est notre propre offre
 
                 // Anti-spam côté receveur : 5 s entre deux offres du même joueur (0,5 s de tolérance pour le trajet).
                 if (_finPrecedente.TryGetValue(id, out float fin) && Time.time - fin < Delai - 0.5f)
                 {
-                    Plugin.Logger.LogInfo($"Offer from player {id} ignored: too soon ({Time.time - fin:F1} s after the previous one, minimum {Delai:F0} s)");
+                    Plugin.Detail($"Offer from player {id} ignored: too soon ({Time.time - fin:F1} s after the previous one, minimum {Delai:F0} s)");
                     return;
                 }
                 EmoteDefinition def = EmoteLibrary.Trouver(emote);
-                if (def == null || !def.ADeux) { Plugin.Logger.LogInfo($"Offer from player {id} ignored: two-player emote '{emote}' unknown here"); return; }
+                if (def == null || !def.ADeux) { Plugin.Detail($"Offer from player {id} ignored: two-player emote '{emote}' unknown here"); return; }
                 Body corps = EmoteNet.CorpsDe(id);
-                if (corps == null) { Plugin.Logger.LogInfo($"Offer from player {id} ignored: no displayed character for them"); return; }
+                if (corps == null) { Plugin.Detail($"Offer from player {id} ignored: no displayed character for them"); return; }
 
                 if (_offres.TryGetValue(id, out Offre ancienne)) Retirer(ancienne, "replaced by a new offer", envoyer: false);
                 _offres[id] = new Offre { Joueur = id, Locale = false, Corps = corps, Def = def, Numero = n, Fin = Time.time + duree };
                 if (def.Attente != null) EmotePlayer.Demarrer(corps, def.Attente, locale: false, origine: "offer pose, player " + id);
-                Plugin.Logger.LogInfo($"Offer {def.Id} #{n} from player {id}: visible here for {duree:F0} s");
+                Plugin.Detail($"Offer {def.Id} #{n} from player {id}: visible here for {duree:F0} s");
             }
             catch (Exception ex) { Plugin.Logger.LogWarning($"Network: unreadable offer ({ex.Message})"); }
         }
@@ -230,11 +230,11 @@ namespace CUEmotes
                 uint id = payload.Value<uint?>("id") ?? 0u;
                 int n = payload.Value<int?>("n") ?? 0;
                 string raison = payload.Value<string>("raison") ?? "?";
-                Plugin.Logger.LogInfo($"Network: received {CanalRetrait} from player {id}, #{n} ({raison}), {EmoteNet.Ecoule(payload)}");
+                Plugin.Detail($"Network: received {CanalRetrait} from player {id}, #{n} ({raison}), {EmoteNet.Ecoule(payload)}");
                 if (EmoteNet.SessionActive && id == EmoteNet.IdLocal()) return;
                 if (!_offres.TryGetValue(id, out Offre o) || o.Locale || (n != 0 && o.Numero != n))
                 {
-                    Plugin.Logger.LogInfo($"Network: no offer #{n} from player {id} to withdraw here");
+                    Plugin.Detail($"Network: no offer #{n} from player {id} to withdraw here");
                     return;
                 }
                 Body offreur = o.Corps;
@@ -289,7 +289,7 @@ namespace CUEmotes
                     {
                         // Notre acceptation est partie mais l'offreur n'a rien répondu (ni départ, ni refus).
                         o.Acceptee = -1f;
-                        Plugin.Logger.LogInfo($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: no reply to our acceptance after {AttenteReponse:F0} s");
+                        Plugin.Detail($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: no reply to our acceptance after {AttenteReponse:F0} s");
                     }
                     else if (Time.time >= o.Fin + 1f)
                     {
@@ -362,7 +362,7 @@ namespace CUEmotes
                     if (dist < pres) { pres = dist; cible = o; }
                 }
             }
-            if (cible == null) { Plugin.Logger.LogInfo($"Offer: key {secours} pressed, no offer from another player to accept"); return; }
+            if (cible == null) { Plugin.Detail($"Offer: key {secours} pressed, no offer from another player to accept"); return; }
             Accepter(joueurLocal, cible, "key " + secours);
         }
 
@@ -408,11 +408,11 @@ namespace CUEmotes
             }
             if (refus != null)
             {
-                Plugin.Logger.LogInfo($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: acceptance ({moyen}) refused here — {refus}{(detail != "" ? " | " + detail : "")}");
+                Plugin.Detail($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: acceptance ({moyen}) refused here — {refus}{(detail != "" ? " | " + detail : "")}");
                 if (PlayerCamera.main != null) PlayerCamera.main.DoAlert(Textes.T("cant_accept", Textes.Raison(refus)));
                 return;
             }
-            Plugin.Logger.LogInfo($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: accepted by the local player ({moyen}, at {distance:F1} units) — {EmoteNet.Instant()}");
+            Plugin.Detail($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: accepted by the local player ({moyen}, at {distance:F1} units) — {EmoteNet.Instant()}");
             o.Acceptee = Time.time;
             if (!EmoteNet.EnvoyerAuJoueur(CanalAccepte, o.Joueur, new JObject { ["id"] = EmoteNet.IdLocal(), ["offreur"] = o.Joueur, ["n"] = o.Numero }))
                 o.Acceptee = -1f;
@@ -426,7 +426,7 @@ namespace CUEmotes
                 uint accepteur = payload.Value<uint?>("id") ?? 0u;
                 uint offreur = payload.Value<uint?>("offreur") ?? 0u;
                 int n = payload.Value<int?>("n") ?? 0;
-                Plugin.Logger.LogInfo($"Network: received {CanalAccepte} from player {accepteur}, for offer #{n} from player {offreur}, {EmoteNet.Ecoule(payload)}");
+                Plugin.Detail($"Network: received {CanalAccepte} from player {accepteur}, for offer #{n} from player {offreur}, {EmoteNet.Ecoule(payload)}");
                 uint moi = EmoteNet.IdLocal();
                 if (offreur != moi || accepteur == moi) return;   // ne nous concerne pas
 
@@ -436,7 +436,7 @@ namespace CUEmotes
                 else if (o.Corps == null || !o.Corps.conscious || !o.Corps.standing) refus = "offerer_unable";
                 if (refus != null)
                 {
-                    Plugin.Logger.LogInfo($"Offer #{n}: acceptance from player {accepteur} refused — {refus}");
+                    Plugin.Detail($"Offer #{n}: acceptance from player {accepteur} refused — {refus}");
                     EmoteNet.EnvoyerAuJoueur(CanalRefus, accepteur, new JObject { ["id"] = moi, ["n"] = n, ["raison"] = refus });
                     return;
                 }
@@ -446,7 +446,7 @@ namespace CUEmotes
                 string loin = EmoteDuo.TropLoin(o.Corps, cible, o.Def);
                 if (loin != null)
                 {
-                    Plugin.Logger.LogInfo($"Offer #{n}: acceptance from player {accepteur} refused — {loin} (the offer stays valid)");
+                    Plugin.Detail($"Offer #{n}: acceptance from player {accepteur} refused — {loin} (the offer stays valid)");
                     EmoteNet.EnvoyerAuJoueur(CanalRefus, accepteur, new JObject { ["id"] = moi, ["n"] = n, ["raison"] = loin });
                     return;
                 }
@@ -473,7 +473,7 @@ namespace CUEmotes
             uint moi = EmoteNet.IdLocal();
             int tick = EmoteNet.TickLocal();
             int depart = tick < 0 ? -1 : (tick + MargeDepart) % 65536;
-            Plugin.Logger.LogInfo($"Two-player emote {def.Id} #{n}: start, player {moi} (offerer) with player {accepteur}; start tick sent {depart} (not used yet)");
+            Plugin.Detail($"Two-player emote {def.Id} #{n}: start, player {moi} (offerer) with player {accepteur}; start tick sent {depart} (not used yet)");
             EmoteNet.EnvoyerAuxPairsDuo(CanalDepart, new JObject { ["id"] = moi, ["avec"] = accepteur, ["emote"] = def.Id, ["n"] = n, ["depart"] = depart, ["par"] = moi });
             EmoteDuo.Demarrer(corps, cible, moi, accepteur, def, offreurLocal: true, origine: "two-player with player " + accepteur);
         }
@@ -485,7 +485,7 @@ namespace CUEmotes
             uint id = EmoteNet.IdLocal();
             int tick = EmoteNet.TickLocal();
             int depart = tick < 0 ? -1 : (tick + MargeDepart) % 65536;
-            Plugin.Logger.LogInfo($"Two-player emote {def.Id} #{n}: start, player {idOffreur} (offerer) with player {id} (us, in position); start tick sent {depart} (not used yet)");
+            Plugin.Detail($"Two-player emote {def.Id} #{n}: start, player {idOffreur} (offerer) with player {id} (us, in position); start tick sent {depart} (not used yet)");
             EmoteNet.EnvoyerAuxPairsDuo(CanalDepart, new JObject { ["id"] = idOffreur, ["avec"] = id, ["emote"] = def.Id, ["n"] = n, ["depart"] = depart, ["par"] = id });
             EmoteDuo.Demarrer(offreur, moi, idOffreur, id, def, offreurLocal: false, origine: "two-player, player " + idOffreur + " with us");
         }
@@ -525,7 +525,7 @@ namespace CUEmotes
                 string emote = payload.Value<string>("emote");
                 int n = payload.Value<int?>("n") ?? 0;
                 int depart = payload.Value<int?>("depart") ?? -1;
-                Plugin.Logger.LogInfo($"Network: received {CanalDepart} from player {offreur} with player {accepteur}, emote {emote}, #{n}, start tick {depart} (not used yet), {EmoteNet.Ecoule(payload)}");
+                Plugin.Detail($"Network: received {CanalDepart} from player {offreur} with player {accepteur}, emote {emote}, #{n}, start tick {depart} (not used yet), {EmoteNet.Ecoule(payload)}");
                 uint par = payload.Value<uint?>("par") ?? offreur;   // 1.2 : l'accepteur peut annoncer le départ (tope-là)
                 uint moi = EmoteNet.IdLocal();
                 if (EmoteNet.SessionActive && par == moi) return;   // notre propre annonce
@@ -533,16 +533,16 @@ namespace CUEmotes
                 if (offreurLocal && !EmoteDuo.AttendVenue(accepteur))
                 {
                     // Nous (l'offreur) avons déjà renoncé : l'accepteur s'arrête, rien ne part.
-                    Plugin.Logger.LogInfo($"Two-player emote {emote} #{n}: start from player {accepteur} ignored, we are no longer waiting for them");
+                    Plugin.Detail($"Two-player emote {emote} #{n}: start from player {accepteur} ignored, we are no longer waiting for them");
                     EmoteNet.EnvoyerAuxPairsDuo(EmoteDuo.CanalRompre, new JObject { ["id"] = moi, ["offreur"] = moi, ["raison"] = "no longer waiting" });
                     return;
                 }
-                if (accepteur == moi) Plugin.Logger.LogInfo($"Two-player emote {emote} #{n}: our acceptance is confirmed by player {offreur}");
+                if (accepteur == moi) Plugin.Detail($"Two-player emote {emote} #{n}: our acceptance is confirmed by player {offreur}");
 
                 EmoteDefinition def = EmoteLibrary.Trouver(emote);
-                if (def == null || !def.ADeux) { Plugin.Logger.LogInfo($"Start from player {offreur} ignored: two-player emote '{emote}' unknown here"); return; }
+                if (def == null || !def.ADeux) { Plugin.Detail($"Start from player {offreur} ignored: two-player emote '{emote}' unknown here"); return; }
                 Body corps = offreurLocal && PlayerCamera.main != null ? PlayerCamera.main.body : EmoteNet.CorpsDe(offreur);
-                if (corps == null) { Plugin.Logger.LogInfo($"Start from player {offreur} ignored: no displayed character for them"); return; }
+                if (corps == null) { Plugin.Detail($"Start from player {offreur} ignored: no displayed character for them"); return; }
                 // Filet : si le retrait n'est pas encore arrivé, l'offre est retirée ici.
                 if (_offres.TryGetValue(offreur, out Offre o) && !o.Locale) Retirer(o, "start received", envoyer: false);
                 // La cible : notre personnage si c'est nous qui avons accepté, sinon celui affiché ici pour l'accepteur.
@@ -560,7 +560,7 @@ namespace CUEmotes
                 uint offreur = payload.Value<uint?>("id") ?? 0u;
                 int n = payload.Value<int?>("n") ?? 0;
                 string raison = payload.Value<string>("raison") ?? "?";
-                Plugin.Logger.LogInfo($"Network: received {CanalRefus} from player {offreur}, offer #{n} ({raison}), {EmoteNet.Ecoule(payload)}");
+                Plugin.Detail($"Network: received {CanalRefus} from player {offreur}, offer #{n} ({raison}), {EmoteNet.Ecoule(payload)}");
                 if (_offres.TryGetValue(offreur, out Offre o) && !o.Locale) o.Acceptee = -1f;
                 // L'offreur a renoncé pendant son placement (offre déjà retirée ici) : message commun aux deux joueurs.
                 bool pendantPlacement = EmoteDuo.FinAttente(offreur);
@@ -595,7 +595,7 @@ namespace CUEmotes
             {
                 o.Visible = proche;
                 o.Icone.gameObject.SetActive(proche);
-                Plugin.Logger.LogInfo($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: icon {(proche ? "shown" : $"hidden (more than {RayonAffichage:F0} units away)")}");
+                Plugin.Detail($"Offer {o.Def.Id} #{o.Numero} from player {o.Joueur}: icon {(proche ? "shown" : $"hidden (more than {RayonAffichage:F0} units away)")}");
             }
             if (!proche) return;
             // Roue ouverte : l'icône de MA propre offre est masquée (elle chevauche le nom au centre ; le contour vert suffit).
